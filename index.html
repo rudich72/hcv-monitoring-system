@@ -2,32 +2,1982 @@
 <html lang="id">
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>HCV Monitoring System</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <!-- PWA Configuration -->
+  <link rel="manifest" href="./manifest.json">
+  <meta name="theme-color" content="#24452e">
+  <meta name="color-scheme" content="light dark">
+  <title>HCV Monitoring Dashboard | Conservation Landscape</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+  <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" rel="stylesheet">
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+  <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
   <style>
-    body {
-      font-family: Arial, sans-serif;
-      background: #f1f5f0;
-      color: #24452e;
-      text-align: center;
-      padding: 60px 20px;
+    :root {
+      --forest-950:#05271f; --forest-900:#073b2e; --forest-800:#0b5943;
+      --forest-700:#087653; --green:#13845f; --green-bright:#32b982;
+      --mint:#e8f4ed; --sage:#d8e8dc; --gold:#c6a66a;
+      --page:#f2f5f1; --surface:#ffffff; --ink:#18342a; --muted:#718078;
+      --line:#e2e9e2; --shadow:0 12px 34px rgba(15,48,35,.065);
+      --sidebar:256px; --radius:19px;
     }
-    .container {
-      max-width: 600px;
-      margin: auto;
-      background: white;
-      padding: 35px;
-      border-radius: 14px;
-      box-shadow: 0 4px 20px #0001;
+    *{box-sizing:border-box}
+    html{scroll-behavior:smooth}
+    body{
+      margin:0;
+      background:radial-gradient(ellipse at 90% 0%, rgba(194,218,197,.22), transparent 34%), var(--page);
+      color:var(--ink);
+      font-family:Inter,system-ui,-apple-system,sans-serif;
+      letter-spacing:-.01em;
+      overflow-x:hidden;
     }
+    ::selection{background:#cce8d7;color:#073b2e}
+    button,input,select{font:inherit}
+    a,button{-webkit-tap-highlight-color:transparent}
+
+    .app-shell{min-height:100vh}
+    .sidebar{
+      position:fixed;inset:0 auto 0 0;width:var(--sidebar);padding:24px 16px 18px;
+      background:
+        linear-gradient(165deg,rgba(4,38,28,.97),rgba(5,55,39,.96) 52%,rgba(3,31,23,.98)),
+        url('https://images.unsplash.com/photo-1448375240586-882707db888b?auto=format&fit=crop&w=900&q=75') center/cover,
+        linear-gradient(165deg,#062d23 0%,#073b2e 52%,#05271f 100%);
+      color:#e8fff5;display:flex;flex-direction:column;z-index:1040;
+      border-right:1px solid rgba(255,255,255,.07);
+      box-shadow:10px 0 35px rgba(5,39,31,.07);
+    }
+    .brand{display:flex;align-items:center;gap:12px;padding:7px 10px 25px;border-bottom:1px solid rgba(255,255,255,.12)}
+    .brand-mark{
+      width:42px;height:42px;border-radius:14px;display:grid;place-items:center;
+      background:linear-gradient(145deg,#56bd8c,#0b7551 72%);font-size:22px;
+      border:1px solid rgba(255,255,255,.2);
+      box-shadow:0 9px 24px rgba(0,0,0,.2), inset 0 1px 0 rgba(255,255,255,.25);
+    }
+    .brand-name{font-size:.96rem;font-weight:800;letter-spacing:.075em}
+    .brand-sub{font-size:.65rem;color:#a8d7c5;letter-spacing:.16em;text-transform:uppercase;margin-top:2px}
+    .nav-label{font-size:.66rem;color:#91bca7;letter-spacing:.14em;font-weight:800;text-transform:uppercase;padding:24px 12px 10px}
+    .side-nav{display:grid;gap:6px}
+    .side-nav a{
+      display:flex;align-items:center;gap:12px;padding:12px;border-radius:12px;
+      color:#c4dfd4;text-decoration:none;font-size:.84rem;font-weight:600;
+      border:1px solid transparent;transition:background .22s ease,transform .22s ease,border-color .22s ease,color .2s ease;
+    }
+    .side-nav a:hover{color:#fff;transform:translateX(3px);background:rgba(255,255,255,.08)}
+    .side-nav a.active{
+      color:#fff;
+      background:linear-gradient(100deg,rgba(31,151,103,.42),rgba(18,105,75,.28));
+      border-color:rgba(151,221,184,.2);
+      box-shadow:inset 3px 0 0 #70d5a0,0 8px 20px rgba(0,0,0,.1);
+    }
+    .nav-icon{width:22px;text-align:center;font-size:1.05rem;color:#9ed9b8}
+    .sidebar-bottom{margin-top:auto;border-top:1px solid rgba(255,255,255,.12);padding:18px 10px 0;color:#a8cbbd;font-size:.72rem;line-height:1.7}
+    .status-dot{display:inline-block;width:7px;height:7px;border-radius:50%;background:#39d98a;margin-right:7px;box-shadow:0 0 0 4px rgba(57,217,138,.18)}
+
+    .main{margin-left:var(--sidebar);min-width:0}
+    .topbar{
+      height:72px;padding:0 clamp(16px,2.6vw,38px);display:flex;align-items:center;justify-content:space-between;gap:16px;
+      background:rgba(250,252,249,.9);border-bottom:1px solid rgba(218,230,220,.85);
+      backdrop-filter:blur(14px);position:sticky;top:0;z-index:1020;box-shadow:0 5px 22px rgba(18,54,37,.025);
+    }
+    .crumb{font-size:.77rem;color:var(--muted);letter-spacing:.015em}
+    .crumb strong{color:var(--ink)}
+    .top-actions{display:flex;align-items:center;gap:9px}
+    .icon-btn{
+      border:1px solid #e1e9e1;background:var(--surface);color:var(--ink);
+      border-radius:12px;padding:9px 12px;font-size:.82rem;font-weight:700;cursor:pointer;transition:all .2s ease;
+    }
+    .icon-btn:hover,.tool-btn:hover{border-color:#9ccbb0;color:#087653;background:#eff8f1;transform:translateY(-1px)}
+    .user-pill{display:flex;align-items:center;gap:9px;padding-left:12px;border-left:1px solid var(--line);font-size:.78rem;font-weight:700}
+    .avatar{width:34px;height:34px;border-radius:11px;display:grid;place-items:center;color:#fff;background:linear-gradient(145deg,#42b982,#07583f);box-shadow:0 4px 12px rgba(7,88,63,.18)}
+
+    .content{
+      padding:24px clamp(14px,2.5vw,36px) 12px;max-width:1800px;margin:0 auto;
+      background:radial-gradient(ellipse at 100% 0%,rgba(205,225,207,.22),transparent 34%),linear-gradient(180deg,#f4f7f2 0%,#f6f8f5 100%);
+      min-height:100vh;
+    }
+    .hero{
+      position:relative;overflow:hidden;min-height:245px;padding:clamp(25px,3.2vw,42px);
+      border-radius:24px;color:#fff;border:1px solid rgba(255,255,255,.13);
+      background:
+        linear-gradient(100deg,rgba(3,31,23,.96) 0%,rgba(5,64,45,.88) 48%,rgba(7,75,51,.58) 100%),
+        radial-gradient(circle at 88% 18%,rgba(116,184,137,.23),transparent 22%),
+        url('https://images.unsplash.com/photo-1448375240586-882707db888b?auto=format&fit=crop&w=2000&q=85') center 48%/cover no-repeat,
+        linear-gradient(112deg,#052a20 0%,#07513b 58%,#0b684a 100%);
+      box-shadow:0 18px 42px rgba(5,56,39,.15);
+    }
+    .hero:before{
+      content:"";position:absolute;width:390px;height:390px;right:-105px;top:-205px;
+      border:1px solid rgba(231,249,236,.13);border-radius:50%;
+      box-shadow:0 0 0 28px rgba(231,249,236,.025),0 0 0 58px rgba(231,249,236,.02);pointer-events:none;
+    }
+    .hero:after{
+      content:"";position:absolute;width:210px;height:210px;right:8%;bottom:-150px;
+      border:1px solid rgba(231,249,236,.13);border-radius:50%;pointer-events:none;
+    }
+    .hero-content{position:relative;z-index:1}
+    .eyebrow{
+      display:inline-flex;align-items:center;gap:8px;border:1px solid rgba(224,248,232,.22);
+      background:rgba(224,248,232,.1);padding:7px 11px;border-radius:999px;
+      font-size:.66rem;font-weight:700;letter-spacing:.105em;color:#d8fff0;
+    }
+    .hero h1{font-size:clamp(1.5rem,2.5vw,2.3rem);font-weight:800;letter-spacing:-.055em;margin:16px 0 8px;text-shadow:0 3px 20px rgba(0,0,0,.12)}
+    .hero p{color:#c4e9dc;font-size:.9rem;max-width:650px;margin:0;line-height:1.7}
+    .hero-meta{display:flex;flex-wrap:wrap;gap:9px;margin-top:20px}
+    .hero-chip{font-size:.72rem;color:#e4fff4;background:rgba(255,255,255,.075);border:1px solid rgba(255,255,255,.16);backdrop-filter:blur(8px);border-radius:10px;padding:8px 10px}
+    .hero-side{
+      position:relative;z-index:1;min-width:180px;max-width:230px;padding:16px;
+      border:1px solid rgba(255,255,255,.24);
+      background:linear-gradient(145deg,rgba(255,255,255,.15),rgba(255,255,255,.055));
+      backdrop-filter:blur(12px);border-radius:17px;box-shadow:inset 0 1px 0 rgba(255,255,255,.13);
+    }
+    .hero-side .big{font-size:1.9rem;font-weight:800;letter-spacing:-.04em;color:#e3f5c9}
+    .hero-side .small{color:#c5e9dc;font-size:.72rem;line-height:1.5}
+
+    .section-heading{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:30px 2px 13px}
+    .section-heading h2{font-size:1.04rem;font-weight:800;letter-spacing:-.035em;margin:0}
+    .section-heading p{font-size:.75rem;color:var(--muted);margin:5px 0 0}
+    .section-tag{border-radius:999px;background:#e7f2e9;color:#176b4a;border:1px solid #d6e8d9;letter-spacing:.06em;font-size:.62rem;font-weight:800;padding:7px 10px;white-space:nowrap}
+
+    .kpi-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
+    .kpi{
+      position:relative;overflow:hidden;min-width:0;padding:19px 17px 16px;
+      border-radius:var(--radius);background:var(--surface);border:1px solid #e5ece5;
+      box-shadow:0 7px 22px rgba(22,57,39,.045);transition:transform .2s,box-shadow .2s,border-color .2s;
+    }
+    .kpi:after{
+      content:"";position:absolute;width:92px;height:92px;right:-43px;bottom:-52px;
+      border:1px solid rgba(27,132,89,.09);border-radius:50%;pointer-events:none;
+    }
+    .kpi:hover{transform:translateY(-4px);border-color:#c9dfce;box-shadow:0 16px 32px rgba(22,57,39,.09)}
+    .kpi-top{display:flex;justify-content:space-between;align-items:center;gap:8px}
+    .kpi-icon{width:36px;height:36px;display:grid;place-items:center;border-radius:13px;font-size:1.05rem}
+    .tone-green{background:#e0f2e5;color:#168052}.tone-blue{background:#e3edf3;color:#39799a}
+    .tone-violet{background:#ece9f4;color:#76649d}.tone-orange{background:#f5ecdc;color:#a87935}
+    .tone-rose{background:#f5e7e5;color:#b66d62}.tone-cyan{background:#e1eff0;color:#3c8588}
+    .kpi-label{font-size:.68rem;font-weight:700;color:var(--muted);line-height:1.45;margin-top:13px;min-height:2em;letter-spacing:.005em}
+    .kpi-value{font-size:clamp(1.05rem,1.35vw,1.5rem);font-weight:800;letter-spacing:-.055em;line-height:1.35;overflow-wrap:anywhere;margin-top:4px;font-variant-numeric:tabular-nums;color:#123e2d}
+    .kpi-foot{font-size:.67rem;color:var(--muted);margin-top:6px}
+
+    .panel{
+      background:var(--surface);border:1px solid #e4ebe4;border-radius:var(--radius);
+      box-shadow:0 8px 26px rgba(19,53,36,.045);min-width:0;
+      transition:box-shadow .2s ease,border-color .2s ease;
+    }
+    .panel:hover{border-color:#d5e4d7;box-shadow:0 12px 30px rgba(19,53,36,.065)}
+    .panel-head{padding:20px 20px 0;display:flex;align-items:flex-start;justify-content:space-between;gap:12px}
+    .panel-title{font-size:.92rem;font-weight:800;margin:0;letter-spacing:-.035em;color:#173d2d}
+    .panel-subtitle{font-size:.72rem;color:var(--muted);margin-top:5px;line-height:1.55}
+    .panel-body{padding:20px}
+
+    .overview-grid{display:grid;grid-template-columns:minmax(0,1.45fr) minmax(280px,1fr);gap:14px;margin-top:16px}
+    .chart-box{height:300px;position:relative}
+    .donut-layout{display:grid;grid-template-columns:minmax(120px,.85fr) minmax(145px,1.15fr);gap:16px;align-items:center}
+    .donut-box{height:210px;position:relative}
+    .legend-list{display:grid;gap:11px}
+    .legend-item{display:grid;grid-template-columns:9px 1fr auto;gap:8px;align-items:center;font-size:.72rem}
+    .legend-dot{width:9px;height:9px;border-radius:50%}
+    .legend-label{color:var(--muted);line-height:1.4}
+    .legend-value{font-weight:800;font-variant-numeric:tabular-nums}
+
+    .results-grid{display:grid;grid-template-columns:minmax(0,1fr);gap:14px;margin-top:16px}
+    #indikator,#laporan-tahunan{margin-top:16px}
+    #ringkasan .panel{width:100%;min-width:0}
+    #ringkasan .table-wrap{width:100%}
+    #ringkasan .table{min-width:1280px}
+    .table-tools{display:flex;flex-wrap:wrap;gap:7px}
+    .tool-btn{border:1px solid #e0e9e1;border-radius:10px;background:var(--surface);color:var(--ink);font-size:.7rem;font-weight:700;padding:8px 11px;cursor:pointer;transition:all .18s ease}
+    .table-wrap{overflow:auto;max-width:100%;border-radius:0 0 var(--radius) var(--radius);border-top:1px solid #edf1ed}
+    .table{margin:0;min-width:1120px;font-size:.73rem;color:var(--ink)}
+    .table thead th{background:#edf4ed;color:#285b43;font-size:.63rem;text-transform:uppercase;letter-spacing:.065em;padding:13px 12px;white-space:nowrap;border-bottom:1px solid var(--line)}
+    .table tbody td{padding:13px 12px;border-color:var(--line);vertical-align:middle;white-space:nowrap}
+    .table tbody tr:nth-child(even) td{background:rgba(245,249,245,.56)}
+    .table tbody tr:hover td{background:#edf7ef}
+    .district-row td{background:#e8f7ef!important;color:#176546;font-weight:800;letter-spacing:.04em}
+    .ics-link{border:0;background:none;color:#087653;padding:0;font-weight:800;text-align:left;cursor:pointer}
+    .ics-link:hover{text-decoration:underline}
+    .nkt-badge{display:inline-block;border-radius:8px;padding:4px 8px;background:var(--mint);color:#08734f;font-size:.66rem;font-weight:700;border:1px solid #d5e9d9}
+    .status-pill{display:inline-block;border-radius:999px;padding:5px 9px;font-size:.64rem;font-weight:800;letter-spacing:.025em}
+    .status-good{background:#d9f8e7;color:#087b4e}.status-mid{background:#fff0c2;color:#98620b}.status-low{background:#ffe0e3;color:#b42335}
+    .progress{height:6px;min-width:80px;background:#e8eee8;border-radius:999px}
+    .progress-bar{border-radius:999px;background:linear-gradient(90deg,#168456,#65c58c)}
+
+    .indicator-list{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:18px 24px}
+    .indicator-row{display:grid;grid-template-columns:minmax(110px,1fr) minmax(80px,1.4fr) 32px;gap:11px;align-items:center}
+    .indicator-name{font-size:.7rem;line-height:1.4}
+    .indicator-track{height:9px;border-radius:999px;background:#e8eee8;overflow:hidden}
+    .indicator-fill{height:100%;border-radius:999px;background:linear-gradient(90deg,#168456,#72c991)}
+    .indicator-score{text-align:right;font-size:.72rem;font-weight:800;font-variant-numeric:tabular-nums;color:#185b3c}
+
+    .footer{display:flex;justify-content:space-between;align-items:center;gap:16px;margin:28px 0 0;padding:24px 2px 12px;border-top:1px solid #dfe8df;color:var(--muted);font-size:.72rem}
+    .footer-brand{display:flex;align-items:center;gap:10px;color:var(--ink);font-weight:800;font-size:.8rem}
+    .footer-leaf{width:34px;height:34px;border-radius:12px;background:#e4f1e6;color:#16734d;display:grid;place-items:center;font-size:1rem}
+    .modal-content{border:0;border-radius:18px;overflow:hidden;background:var(--surface);color:var(--ink);box-shadow:0 24px 70px rgba(0,0,0,.2)}
+    .modal-header{background:radial-gradient(circle at 90% 0%,rgba(117,190,143,.24),transparent 35%),linear-gradient(110deg,#063b2c,#0b7952);color:#fff}
+    .modal-body{max-height:72vh;overflow:auto}
+    .modal-body .table{min-width:0;white-space:normal}
+    .modal-body .list-group-item{padding:14px 16px;border-color:#e6eee7;color:#244c39;font-weight:600}
+    .modal-body .list-group-item:hover{background:#eff7f0;color:#087653}
+    .loading{text-align:center;padding:28px;color:var(--muted)}
+    .menu-toggle{display:none}
+
+    .lt-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+    .lt-card{background:linear-gradient(145deg,#f8faf7,#eff5ef);border:1px solid #e1e9e0;border-radius:14px;padding:16px}
+    .lt-card h3{display:flex;align-items:center;gap:8px;margin:0 0 8px;font-size:.82rem;font-weight:800;color:#176b49;letter-spacing:-.02em}
+    .lt-card h3:before{content:"";width:5px;height:17px;border-radius:5px;background:linear-gradient(#43b77c,#0c704c);flex:0 0 auto}
+    .lt-card p{margin:0;font-size:.76rem;line-height:1.75;color:var(--ink);text-align:justify}
+    .lt-mini-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin-bottom:14px}
+    .lt-mini{background:#f5f8f4;border:1px solid #e2eae1;border-radius:12px;padding:11px 13px}
+    .lt-mini strong{display:block;font-size:.98rem;font-weight:800;color:#155b3d;letter-spacing:-.04em}
+    .lt-mini span{font-size:.68rem;color:var(--muted)}
+
+    .login-screen{min-height:100vh;position:relative;display:flex;align-items:center;justify-content:center;padding:28px 18px;overflow:hidden;background:#05271f}
+    .login-backdrop{
+      position:absolute;inset:0;
+      background:
+        linear-gradient(115deg,rgba(2,25,18,.88),rgba(4,67,45,.70) 58%,rgba(5,55,39,.72)),
+        radial-gradient(ellipse at 78% 22%,rgba(92,177,123,.28),transparent 38%),
+        url('https://images.unsplash.com/photo-1511497584788-876760111969?auto=format&fit=crop&w=2000&q=85') center/cover no-repeat,
+        linear-gradient(130deg,#031e18 0%,#064632 54%,#0b6b4b 100%);
+    }
+    .login-backdrop:before,.login-backdrop:after{content:"";position:absolute;border:1px solid rgba(224,247,230,.1);border-radius:50%;width:70vw;height:70vw;right:-15vw;top:-28vw;box-shadow:0 0 0 30px rgba(224,247,230,.018)}
+    .login-backdrop:after{width:48vw;height:48vw;right:-5vw;top:-18vw}
+    .login-card{position:relative;z-index:1;width:min(100%,440px);padding:clamp(26px,5vw,42px);border:1px solid rgba(255,255,255,.55);border-radius:26px;background:rgba(255,255,255,.97);box-shadow:0 32px 90px rgba(0,0,0,.34);backdrop-filter:blur(16px)}
+    .login-brand{display:flex;align-items:center;gap:12px;color:var(--forest-900);font-size:1.12rem;font-weight:800;line-height:1.05;margin-bottom:30px}
+    .login-brand small{font-size:.64rem;letter-spacing:.16em;font-weight:700}
+    .login-leaf{display:grid;place-items:center;width:52px;height:52px;border-radius:16px;background:linear-gradient(145deg,#e7f4e9,#d5ead9);color:#0d704b;font-size:1.8rem;box-shadow:inset 0 1px 0 #fff}
+    .login-kicker{font-size:.68rem;letter-spacing:.19em;font-weight:800;color:#16845a;margin-bottom:9px}
+    .login-card h1{font-size:clamp(1.45rem,4vw,1.85rem);font-weight:800;letter-spacing:-.04em;color:#092f23;margin-bottom:10px}
+    .login-description{font-size:.92rem;color:#6b7d77;line-height:1.6;margin-bottom:26px}
+    .login-card .form-label{font-size:.84rem;font-weight:700;color:#28443a}
+    .login-card .form-control{min-height:48px;border-radius:12px;border:1px solid #dce8e1;padding:12px 14px;background:#fbfdfc}
+    .login-card .form-control:focus{border-color:#20a779;box-shadow:0 0 0 .22rem rgba(32,201,151,.14)}
+    .login-submit{min-height:49px;border:0;border-radius:12px;background:linear-gradient(100deg,#07583e,#159365);color:#fff;font-weight:700;box-shadow:0 9px 22px rgba(8,115,79,.22);cursor:pointer;transition:transform .2s,box-shadow .2s}
+    .login-submit:hover{transform:translateY(-1px);box-shadow:0 12px 25px rgba(8,115,79,.28);color:#fff}
+    .login-submit:disabled{opacity:.7}
+    .login-error{font-size:.82rem;color:#b42318;min-height:20px}
+    .login-foot{border-top:1px solid #e7eee9;padding-top:17px;margin-top:24px;text-align:center;font-size:.68rem;line-height:1.5;color:#718078}
+
+    .year-summary-panel{display:flex;flex-wrap:wrap;align-items:end;justify-content:space-between;gap:14px;margin:16px 0 18px;padding:20px;background:var(--surface);border:1px solid #e1e9e1;border-radius:var(--radius);box-shadow:0 8px 26px rgba(19,53,36,.045)}
+    .year-filter-control{min-width:220px;max-width:100%}
+    .year-filter-control label{display:block;margin-bottom:7px;font-size:.82rem;font-weight:700;color:var(--ink)}
+    .year-filter-control select{width:100%;min-height:42px;padding:8px 12px;border:1px solid var(--line);border-radius:10px;background:var(--surface);color:var(--ink);outline:none;transition:border-color .2s,box-shadow .2s}
+    .year-filter-control select:focus{border-color:#5cae81;box-shadow:0 0 0 3px rgba(49,157,101,.12)}
+    .year-summary-cards{display:grid;grid-template-columns:repeat(5,minmax(130px,1fr));gap:12px;flex:1}
+    .year-summary-card{padding:12px 15px;border:1px solid #e0e9df;border-radius:13px;background:linear-gradient(145deg,#f7faf6,#edf4ed);min-width:0;transition:transform .2s,border-color .2s}
+    .year-summary-card:hover{transform:translateY(-2px);border-color:#c4dcc9}
+    .year-summary-label{font-size:.75rem;color:var(--muted);margin-bottom:5px}
+    .year-summary-value{font-size:1.2rem;font-weight:800;color:#155b3d;letter-spacing:-.04em;overflow-wrap:anywhere}
+    .year-summary-sub{font-size:.68rem;color:var(--muted);margin-top:4px}
+    .year-filter-status{flex-basis:100%;font-size:.75rem;color:var(--muted);min-height:16px}
+
+    body.dark{
+      --page:#0b1712;--surface:#12241b;--ink:#e5f1e8;
+      --muted:#9bb1a3;--line:#294338;--mint:#193a2b;
+      --shadow:0 10px 28px rgba(0,0,0,.2);
+    }
+    body.dark .content{background:radial-gradient(ellipse at 100% 0%,rgba(34,83,54,.16),transparent 34%),linear-gradient(180deg,#0d1b14,#0b1712)}
+    body.dark .topbar{background:rgba(15,34,25,.94)}
+    body.dark .kpi{border-color:#294338}
+    body.dark .kpi-icon.tone-green{background:#174a35;color:#71e5ae}
+    body.dark .tone-blue{background:#193a55;color:#8bcaff}
+    body.dark .tone-violet{background:#302852;color:#c3b8ff}
+    body.dark .tone-orange{background:#4a3322;color:#ffc18a}
+    body.dark .tone-rose{background:#4b2532;color:#ff9cb2}
+    body.dark .tone-cyan{background:#153e45;color:#81e5f0}
+    body.dark .kpi-value,body.dark .panel-title,body.dark .year-summary-value,body.dark .lt-mini strong{color:#b8e7c8}
+    body.dark .panel{border-color:#294338}
+    body.dark .table thead th{background:#18372a;color:#c8ead3}
+    body.dark .table tbody tr:nth-child(even) td{background:rgba(27,49,37,.35)}
+    body.dark .table tbody tr:hover td{background:#1b3829}
+    body.dark .district-row td{background:#173a2c!important;color:#c8f4dd}
+    body.dark .nkt-badge{background:#173a2c;color:#8be2b8;border-color:#2c503b}
+    body.dark .year-summary-card,body.dark .lt-card,body.dark .lt-mini{background:#172c20;border-color:#2b4936}
+    body.dark .lt-card h3,body.dark .indicator-score{color:#83d9a5}
+    body.dark .tool-btn,body.dark .icon-btn{background:#172a20;border-color:#30483a;color:#dcebe0}
+    body.dark .tool-btn:hover,body.dark .icon-btn:hover{background:#203c2c;color:#a8e7bd}
+    body.dark .section-tag{background:#193a2b;border-color:#2c503b;color:#9ce0b4}
+    body.dark .table-wrap{border-top-color:#294338}
+    body.dark .indicator-track,body.dark .progress{background:#293e34}
+    body.dark .table{color:var(--ink)}
+    body.dark .modal-content{background:#12241b;color:#e5f1e8}
+    body.dark .modal-body .list-group-item{background:#172c20;color:#dcebe0;border-color:#294338}
+
+    /* HCV visual refinement: forest, canopy, sage and restrained gold */
+    .hero{isolation:isolate}
+    .hero-content{max-width:760px}
+    .hero .eyebrow{box-shadow:inset 0 1px 0 rgba(255,255,255,.12)}
+    .hero-side{border-color:rgba(220,244,224,.28);box-shadow:0 14px 35px rgba(0,0,0,.13),inset 0 1px 0 rgba(255,255,255,.16)}
+    .section-tag{background:linear-gradient(135deg,#edf5e9,#e2efe4);color:#176b4a}
+    .kpi{border-top:3px solid #a8c9ad}
+    .kpi:nth-child(4n+2){border-top-color:#9bb9c1}
+    .kpi:nth-child(4n+3){border-top-color:#c8b98e}
+    .kpi:nth-child(4n){border-top-color:#9fc8b1}
+    .panel-head{position:relative}
+    .panel-head:before{content:"";width:4px;height:34px;position:absolute;left:0;top:20px;border-radius:0 5px 5px 0;background:linear-gradient(180deg,#4ca978,#c5aa70)}
+    .login-card{box-shadow:0 32px 90px rgba(0,0,0,.34),0 0 0 7px rgba(255,255,255,.07)}
+    .login-brand{letter-spacing:-.025em}
+    .footer{border-top-color:#d6e3d8}
+    body.dark .kpi{border-top-color:#397b59}
+    body.dark .panel-head:before{background:linear-gradient(180deg,#55bd85,#b69a5f)}
+    @media(max-width:800px){.hero{background-position:center,center,62% center,center}}
+
+    @media(max-width:1100px){
+      :root{--sidebar:220px}
+      .hero-side{min-width:165px}
+      .kpi-grid{grid-template-columns:repeat(3,minmax(0,1fr))}
+      .indicator-list,.lt-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+      .overview-grid,.results-grid{grid-template-columns:1fr}
+      .donut-layout{grid-template-columns:minmax(150px,.7fr) minmax(180px,1.3fr)}
+      .year-summary-cards{grid-template-columns:repeat(3,minmax(130px,1fr))}
+    }
+    @media(max-width:800px){
+      .sidebar{width:min(285px,84vw);transform:translateX(-100%);transition:transform .25s ease;box-shadow:15px 0 40px #0002}
+      body.nav-open .sidebar{transform:translateX(0)}
+      body.nav-open:after{content:"";position:fixed;inset:0;background:#061b1480;z-index:1030}
+      .main{margin-left:0}
+      .menu-toggle{display:inline-flex}
+      .topbar{height:64px;padding:0 14px}
+      .user-name{display:none}
+      .content{padding:16px 13px 8px}
+      .hero{min-height:0;padding:25px 22px;border-radius:19px}
+      .hero h1{line-height:1.15}
+      .hero-side{display:none}
+      .year-summary-panel{padding:15px;align-items:stretch}
+      .year-filter-control{width:100%;min-width:0}
+      .year-summary-cards{grid-template-columns:repeat(2,minmax(130px,1fr));gap:9px}
+      .kpi-grid,.lt-mini-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}
+      .kpi{padding:14px 12px;border-radius:16px}
+      .kpi-label{font-size:.64rem}
+      .kpi-value{font-size:1.15rem}
+      .panel{border-radius:16px}
+      .panel-head{padding:16px 15px 0}
+      .panel-body{padding:16px 15px}
+      .chart-box{height:270px}
+      .table-tools{width:100%}
+      .tool-btn{white-space:normal}
+      .footer{align-items:flex-start;flex-direction:column;gap:12px}
+    }
+    @media(max-width:520px){
+      .top-actions{gap:6px}
+      .topbar .icon-btn{padding:8px 10px}
+      .hero-meta{max-width:100%;gap:6px}
+      .hero-chip{font-size:.65rem;padding:7px 8px;line-height:1.35}
+      .kpi-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+      .kpi-value{font-size:1.08rem}
+      .year-summary-cards{grid-template-columns:repeat(2,minmax(0,1fr))}
+      .year-summary-card{padding:11px}
+      .year-summary-value{font-size:1.05rem}
+      .panel-head{flex-wrap:wrap}
+      .lt-grid{grid-template-columns:1fr}
+    }
+    @media(max-width:420px){
+      .indicator-list{grid-template-columns:1fr}
+      .hero h1{font-size:1.45rem}
+      .hero p{font-size:.8rem}
+      .donut-layout{grid-template-columns:1fr}
+      .donut-box{height:190px}
+      .legend-list{grid-template-columns:1fr}
+      .indicator-row{grid-template-columns:minmax(90px,1fr) minmax(55px,1fr) 28px;gap:7px}
+      .indicator-name{font-size:.65rem}
+      .section-heading{align-items:flex-start}
+      .year-summary-cards{grid-template-columns:1fr}
+      .year-summary-value{font-size:1.1rem}
+    }
+    @media(prefers-reduced-motion:reduce){*,*::before,*::after{scroll-behavior:auto!important;transition:none!important}}
   </style>
 </head>
 <body>
-  <div class="container">
-    <h1>HCV Monitoring System</h1>
-    <p>High Conservation Value Monitoring System</p>
-    <p>Platform Monitoring NKT untuk ICS dan Petani Swadaya.</p>
-    <p>Status: Website berhasil diaktifkan.</p>
+
+<div id="loginOverlay" class="login-screen">
+  <div class="login-backdrop"></div>
+  <div class="login-card">
+    <div class="login-brand"><span class="login-leaf">🌿</span><span>NKT<br><small>MONITORING SYSTEM</small></span></div>
+    <div class="login-kicker">CONSERVATION INTELLIGENCE</div>
+    <h1>Login Distrik Monitoring</h1>
+    <p class="login-description">Masuk untuk melihat data monitoring sesuai wilayah kerja Anda.</p>
+    <form id="loginForm">
+      <div class="mb-3"><label for="username" class="form-label">Username</label><input type="text" id="username" class="form-control" placeholder="Masukkan username" autocomplete="username" required></div>
+      <div class="mb-3"><label for="password" class="form-label">Password</label><input type="password" id="password" class="form-control" placeholder="Masukkan password" autocomplete="current-password" required></div>
+      <button type="submit" id="loginButton" class="btn login-submit w-100 mt-2">Masuk ke Dashboard <span aria-hidden="true">→</span></button>
+      <div id="loginError" class="login-error mt-3 text-center" role="alert"></div>
+    </form>
+    <div class="login-foot">Konservasi Alam · Kesejahteraan Masyarakat · Masa Depan Berkelanjutan</div>
   </div>
+</div>
+
+<div id="mainDashboard" style="display:none;">
+<div class="app-shell">
+  <aside class="sidebar" id="sidebar">
+    <div class="brand">
+      <div class="brand-mark">🌿</div>
+      <div><div class="brand-name">HCV MONITORING</div><div class="brand-sub">Conservation Intelligence</div></div>
+    </div>
+    <div class="nav-label">Menu Utama</div>
+    <nav class="side-nav" aria-label="Navigasi utama">
+      <a href="#dashboard" class="active" data-nav><span class="nav-icon">⌂</span>Dashboard</a>
+      <a href="#ringkasan" data-nav><span class="nav-icon">▤</span>Data ICS</a>
+      <a href="#indikator" data-nav><span class="nav-icon">◉</span>Monitoring</a>
+      <a href="#peta-nkt" data-nav id="navMap"><span class="nav-icon">⌖</span>Peta &amp; Area NKT</a>
+      <a href="#laporan-tahunan" data-nav><span class="nav-icon">▧</span>Laporan</a>
+    </nav>
+    <div class="sidebar-bottom">
+      <div><span class="status-dot"></span>Sistem siap digunakan</div>
+      <div class="mt-2">HCV Monitoring System v3.09<br>© 2026 • HCV Monitoring</div>
+    </div>
+  </aside>
+
+  <div class="main">
+    <header class="topbar">
+      <div class="d-flex align-items-center gap-3">
+        <button type="button" class="icon-btn menu-toggle" onclick="toggleSidebar()" aria-label="Buka menu">☰</button>
+        <div class="crumb">Smallholder Hub <span class="mx-1">/</span> <strong>Dashboard Monitoring</strong></div>
+      </div>
+      <div class="top-actions">
+        <span class="small text-secondary d-none d-sm-inline" id="clock"></span>
+        <button type="button" class="icon-btn" onclick="toggleTheme()" id="themeBtn" aria-label="Ganti tema">◐</button>
+        <button type="button" class="icon-btn" onclick="logoutDashboard()" aria-label="Keluar">Keluar</button>
+        <div class="user-pill"><div class="avatar">RH</div><span class="user-name">HCV Monitoring</span></div>
+      </div>
+    </header>
+
+    <main class="content" id="dashboard">
+      <section id="section-dashboard" class="tab-section">
+      <section class="hero">
+        <div class="d-flex justify-content-between align-items-center gap-4">
+          <div class="hero-content">
+            <div class="eyebrow"><span>●</span> SISTEM PEMANTAUAN KONSERVASI</div>
+            <h1>HCV Monitoring Dashboard</h1>
+            <p>Pantau kondisi Nilai Konservasi Tinggi, progres monitoring lahan, dan kinerja ICS melalui satu tampilan yang terintegrasi.</p>
+            <div class="hero-meta">
+              <span class="hero-chip">◉ Data terhubung ke Google Sheets</span>
+              <span class="hero-chip">▦ Berbasis ID lahan</span>
+              <span class="hero-chip">✓ 9 indikator monitoring</span>
+            </div>
+          </div>
+          <div class="hero-side">
+            <div class="small mb-1">RINGKASAN GLOBAL</div>
+            <div class="big" id="heroScore">— / 5</div>
+            <div class="small">Skor rata-rata pengelolaan NKT</div>
+            <div class="mt-3 small"><span class="status-dot"></span><span id="heroStatus">Menunggu data</span></div>
+          </div>
+        </div>
+      </section>
+
+      <section class="year-summary-panel" aria-label="Filter tahun monitoring dan ringkasan data lahan">
+        <div class="year-filter-control">
+          <label for="filterTahun"><strong>Pilih Tahun Monitoring:</strong></label>
+          <select id="filterTahun" onchange="onYearChange(this.value)">
+            <option value="SEMUA">-- Semua Tahun --</option>
+          </select>
+        </div>
+
+        <div class="d-flex align-items-end">
+          <button type="button" onclick="exportFilteredDataToExcel()" class="btn btn-success" style="padding:8px 16px;border-radius:10px;background:#198754;color:#fff;border:none;cursor:pointer;display:flex;align-items:center;gap:6px;">
+            <i class="fa-solid fa-file-excel"></i> Ekspor ke Excel
+          </button>
+        </div>
+
+        <div class="year-summary-cards" id="rekapHasil">
+          <div class="year-summary-card">
+            <div class="year-summary-label">Total ICS</div>
+            <div class="year-summary-value" id="valTotalICS">0</div>
+          </div>
+          <div class="year-summary-card">
+            <div class="year-summary-label">Jumlah Lahan</div>
+            <div class="year-summary-value" id="valJumlahLahan">0</div>
+          </div>
+          <div class="year-summary-card">
+            <div class="year-summary-label">Total Luas (ha)</div>
+            <div class="year-summary-value" id="valTotalLuas">0,00</div>
+          </div>
+          <div class="year-summary-card">
+            <div class="year-summary-label">Total Sempadan (m)</div>
+            <div class="year-summary-value" id="valTotalSempadan">0,00</div>
+          </div>
+          <div class="year-summary-card">
+            <div class="year-summary-label">ICS Kategori Baik</div>
+            <div class="year-summary-value" id="valIcsBaik">0</div>
+          </div>
+          <div class="year-summary-card">
+            <div class="year-summary-label">Lahan Dimonitor</div>
+            <div class="year-summary-value" id="valLahanMonitor">0</div>
+          </div>
+          <div class="year-summary-card">
+            <div class="year-summary-label">Luas Dimonitor (ha)</div>
+            <div class="year-summary-value" id="valLuasMonitor">0,00</div>
+          </div>
+          <div class="year-summary-card">
+            <div class="year-summary-label">Luas Kategori Baik (ha)</div>
+            <div class="year-summary-value" id="valLuasBaik">0,00</div>
+          </div>
+          <div class="year-summary-card">
+            <div class="year-summary-label">ICS Kelola &amp; Pantau NKT 1 &amp; 4</div>
+            <div class="year-summary-value" id="valIcsNkt1And4">0</div>
+            <div class="year-summary-sub" id="valLuasNkt1And4">Luas: 0,00 ha</div>
+          </div>
+          <div class="year-summary-card">
+            <div class="year-summary-label">ICS Kelola &amp; Pantau NKT 1, 3 &amp; 4</div>
+            <div class="year-summary-value" id="valIcsNkt1And3And4">0</div>
+            <div class="year-summary-sub" id="valLuasNkt1And3And4">Luas: 0,00 ha</div>
+          </div>
+        </div>
+        <div class="year-filter-status" id="yearFilterStatus" aria-live="polite"></div>
+      </section>
+
+      <div class="section-heading">
+        <div><h2>Ikhtisar Kinerja Monitoring</h2><p>Ringkasan kinerja monitoring yang tersinkronisasi dengan basis ID lahan unik.</p></div>
+        <span class="section-tag">LIVE DASHBOARD</span>
+      </div>
+
+      <section class="kpi-grid" aria-label="Ringkasan KPI">
+        <article class="kpi"><div class="kpi-top"><span class="kpi-icon tone-green">▥</span><span class="small text-secondary">01</span></div><div class="kpi-label">Total ICS</div><div class="kpi-value" id="totalICS">—</div><div class="kpi-foot">Unit kelembagaan</div></article>
+        <article class="kpi"><div class="kpi-top"><span class="kpi-icon tone-blue">⌖</span><span class="small text-secondary">02</span></div><div class="kpi-label">Jumlah Lahan</div><div class="kpi-value" id="totalPetani">—</div><div class="kpi-foot">Persil terdaftar</div></article>
+        <article class="kpi"><div class="kpi-top"><span class="kpi-icon tone-violet">◫</span><span class="small text-secondary">03</span></div><div class="kpi-label">Total Luas (ha)</div><div class="kpi-value" id="totalLuas">—</div><div class="kpi-foot">Luas area kelola</div></article>
+        <article class="kpi"><div class="kpi-top"><span class="kpi-icon tone-orange">✓</span><span class="small text-secondary">04</span></div><div class="kpi-label">Lahan Dimonitor</div><div class="kpi-value" id="monPetani">—</div><div class="kpi-foot" id="monLandPct">Cakupan monitoring</div></article>
+        <article class="kpi"><div class="kpi-top"><span class="kpi-icon tone-green">◈</span><span class="small text-secondary">05</span></div><div class="kpi-label">Luas Dimonitor (ha)</div><div class="kpi-value" id="monLuas">—</div><div class="kpi-foot" id="monAreaPct">Cakupan luas</div></article>
+        <article class="kpi"><div class="kpi-top"><span class="kpi-icon tone-rose">★</span><span class="small text-secondary">06</span></div><div class="kpi-label">Skor Global NKT</div><div class="kpi-value" id="globalScore">—</div><div class="kpi-foot" id="globalCategory">Menunggu data</div></article>
+        <article class="kpi"><div class="kpi-top"><span class="kpi-icon tone-cyan">≈</span><span class="small text-secondary">07</span></div><div class="kpi-label">Panjang Sempadan (m)</div><div class="kpi-value" id="totalSempadan">—</div><div class="kpi-foot">Total sempadan terdata</div></article>
+        <article class="kpi"><div class="kpi-top"><span class="kpi-icon tone-blue">↗</span><span class="small text-secondary">08</span></div><div class="kpi-label">Sempadan pada Lahan Dimonitor (m)</div><div class="kpi-value" id="monSempadan">—</div><div class="kpi-foot">Akumulasi panjang sempadan persil termonitor</div></article>
+      </section>
+
+      <div class="overview-grid">
+        <section class="panel">
+          <div class="panel-head"><div><h2 class="panel-title">Skor NKT per ICS</h2><div class="panel-subtitle">Perbandingan skor rata-rata pada skala 1–5.</div></div><span class="section-tag">PER ICS</span></div>
+          <div class="panel-body"><div class="chart-box"><canvas id="icsChart" aria-label="Grafik skor NKT per ICS"></canvas></div></div>
+        </section>
+        <section class="panel">
+          <div class="panel-head"><div><h2 class="panel-title">Distribusi Kategori NKT</h2><div class="panel-subtitle">Pengelompokan berdasarkan skor NKT tiap ICS.</div></div></div>
+          <div class="panel-body">
+            <div class="donut-layout">
+              <div class="donut-box"><canvas id="categoryChart" aria-label="Grafik distribusi kategori NKT"></canvas></div>
+              <div class="legend-list" id="categoryLegend"><div class="loading">Menghitung kategori…</div></div>
+            </div>
+          </div>
+        </section>
+      </div>
+      </section><!-- /section-dashboard -->
+
+      <section id="section-monitoring" class="tab-section" style="display:none;">
+      <section class="panel" id="indikator">
+        <div class="panel-head"><div><h2 class="panel-title">Rata-rata 9 Indikator</h2><div class="panel-subtitle">Nilai rata-rata global tiap indikator.</div></div><span class="section-tag">SKALA 1–5</span></div>
+        <div class="panel-body">
+          <div class="indicator-list" id="avgIndicatorsRow"><div class="loading">Memuat indikator…</div></div>
+        </div>
+      </section>
+      </section><!-- /section-monitoring -->
+
+      <!-- HANYA tampil saat tab Peta & Area NKT aktif -->
+      <section id="section-peta-nkt" class="tab-section" style="display: none;">
+        <div class="d-flex flex-wrap gap-2 align-items-center justify-content-between mb-3">
+          <input id="petaSearchInput" type="search" class="form-control" style="max-width: 320px;"
+                 placeholder="Cari nama atau kode ICS..." oninput="renderGridPetaNkt_()">
+          <span id="petaCountLabel" class="text-muted small"></span>
+        </div>
+        <div id="petaGridContainer" class="row g-3"></div>
+      </section>
+
+      <section id="section-laporan" class="tab-section" style="display:none;">
+      <section class="panel" id="laporan-tahunan">
+        <div class="panel-head">
+          <div>
+            <h2 class="panel-title">Laporan Pemantauan Kepatuhan per Tahun (RSPO, HCV &amp; Sosial)</h2>
+            <div class="panel-subtitle" id="lt-subtitle">Periode aktif: Semua Tahun</div>
+          </div>
+          <div class="table-tools">
+            <button type="button" class="tool-btn" onclick="downloadLaporanMarkdown()">↓ Unduh Laporan AI (.md)</button>
+            <button type="button" class="tool-btn" onclick="downloadLaporanWord()">↓ Unduh Dokumen (.doc)</button>
+            <button type="button" class="tool-btn" onclick="window.print()">Cetak Laporan</button>
+          </div>
+        </div>
+        <div class="panel-body">
+          <div class="lt-mini-grid">
+            <div class="lt-mini"><strong id="ltSkorVal">—</strong><span>Skor NKT Periode</span></div>
+            <div class="lt-mini"><strong id="ltLahanVal">—</strong><span>Jumlah Lahan / Lahan Dimonitor</span></div>
+            <div class="lt-mini"><strong id="ltLuasVal">—</strong><span>Luas Dimonitor (ha)</span></div>
+            <div class="lt-mini"><strong id="ltSempadanVal">—</strong><span>Sempadan Dimonitor (m)</span></div>
+          </div>
+          <div class="lt-grid">
+            <article class="lt-card">
+              <h3>Kepatuhan HCV (NKT) &amp; RSPO</h3>
+              <p id="ltHcvRspoText">Memuat ringkasan kepatuhan NKT dan RSPO…</p>
+            </article>
+            <article class="lt-card">
+              <h3>Aspek Sosial &amp; Cakupan Area</h3>
+              <p id="ltSosialText">Memuat ringkasan cakupan lahan, luas, dan sempadan…</p>
+            </article>
+            <article class="lt-card">
+              <h3>Rekomendasi Tindak Lanjut (CAP)</h3>
+              <p id="ltCapText">Memuat rekomendasi perbaikan kepatuhan…</p>
+            </article>
+          </div>
+        </div>
+      </section>
+      </section><!-- /section-laporan -->
+
+      <section id="section-data-ics" class="tab-section" style="display:none;">
+      <div class="results-grid" id="ringkasan">
+        <section class="panel">
+          <div class="panel-head">
+            <div><h2 class="panel-title">Daftar ICS &amp; Ringkasan Monitoring</h2><div class="panel-subtitle">Klik nama ICS untuk membuka data rinci atau peta.</div></div>
+            <div class="table-tools">
+              <button type="button" class="tool-btn" onclick="exportCSV()">↓ Ekspor Excel</button>
+              <button type="button" class="tool-btn" onclick="exportMonitoringMetrics()">↓ Download Data Monitoring (1-5)</button>
+              <button type="button" class="tool-btn" onclick="downloadKpiReport()"><i class="fa-solid fa-download me-1"></i> Unduh Rekap Data (Excel)</button>
+              <button type="button" class="tool-btn" onclick="saveSnapshot(this)">▣ Simpan histori</button>
+            </div>
+          </div>
+          <div class="table-wrap mt-3">
+            <table class="table table-hover align-middle">
+              <thead>
+                <tr>
+                  <th>No</th><th>Nama ICS</th><th>Distrik</th><th>Jenis NKT</th><th>Jumlah Lahan</th>
+                  <th>Lahan Dimonitor</th><th>Total Luas (ha)</th><th>Luas Dimonitor (ha)</th>
+                  <th>Total Sempadan (m)</th><th>Sempadan Lahan Dimonitor (m)</th>
+                  <th>Skor</th><th>Kategori</th><th>Aksi</th>
+                </tr>
+              </thead>
+              <tbody id="tableBody"><tr><td colspan="13" class="loading">Memuat data dashboard…</td></tr></tbody>
+            </table>
+          </div>
+        </section>
+      </div>
+      </section><!-- /section-data-ics -->
+
+      <footer class="footer">
+        <div class="footer-brand"><span class="footer-leaf">🌿</span><span>HCV Monitoring Dashboard<br><span class="fw-normal small text-secondary">Konservasi alam • Pengelolaan berkelanjutan</span></span></div>
+        <div>Developed by Rudi Hidayat · Professional Monitoring Platform</div>
+        <div><span class="status-dot"></span><span id="lastUpdated">Menunggu data</span></div>
+      </footer>
+    </main>
+  </div>
+</div>
+</div>
+
+<div class="modal fade" id="modalPetaNkt" tabindex="-1" aria-hidden="true">
+  <div class="modal-dialog modal-fullscreen">
+    <div class="modal-content bg-dark text-white">
+      <div class="modal-header border-secondary">
+        <h5 class="modal-title" id="modalPetaTitle">Peta Area NKT</h5>
+        <div class="d-flex gap-2 ms-auto me-2">
+          <a id="modalPetaExternalLink" href="#" target="_blank" rel="noopener" class="btn btn-outline-success btn-sm">
+            Buka My Maps
+          </a>
+        </div>
+        <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Tutup"></button>
+      </div>
+      <div class="modal-body p-0">
+        <iframe id="petaModalFrame" src="" style="width:100%;height:100%;border:0;" allowfullscreen title="Peta Area NKT fullscreen"></iframe>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="modal fade" id="icsModal" tabindex="-1" aria-labelledby="modalTitle" aria-hidden="true">
+  <div class="modal-dialog modal-xl modal-dialog-scrollable">
+    <div class="modal-content">
+      <div class="modal-header"><h5 class="modal-title" id="modalTitle">Detail ICS</h5><button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Tutup"></button></div>
+      <div class="modal-body" id="modalBody"></div>
+    </div>
+  </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+<script>
+  const INDICATORS = [
+    'Sempadan','Vegetasi','Aliran Air','Kualitas Air','Keberadaan Satwa',
+    'Tidak Membuka Sempadan','Tidak Menebang Vegetasi','Tidak Membuang Limbah','Tidak Menyemprot di Sempadan'
+  ];
+  let masterSummary = {}, rawTransactions = [], currentDashboard = null, originalDashboard = null;
+  let chartInstance = null, categoryChart = null, modalInstance = null;
+  let activeDistrictFilter = '', activeRoleFilter = '';
+  let lastAnnualReportData = null, lastYearSummaryCache = null;
+  let semuaPetaIcs_ = [];
+  let petaPreviewAktif_ = new Set();
+
+  document.addEventListener('DOMContentLoaded', () => {
+    const modalEl = document.getElementById('icsModal');
+    if (modalEl && typeof bootstrap !== 'undefined' && bootstrap.Modal) {
+      modalInstance = bootstrap.Modal.getOrCreateInstance(modalEl);
+    }
+
+    document.querySelectorAll('[data-nav]').forEach(a => a.addEventListener('click', event => {
+      event.preventDefault();
+      document.querySelectorAll('[data-nav]').forEach(n => n.classList.remove('active'));
+      a.classList.add('active');
+      const tabName = {
+        '#dashboard': 'dashboard',
+        '#ringkasan': 'data',
+        '#indikator': 'monitoring',
+        '#peta-nkt': 'peta',
+        '#laporan-tahunan': 'laporan'
+      }[a.getAttribute('href')];
+      if (tabName) bukaTabMenu_(tabName);
+      if (window.innerWidth <= 800) document.body.classList.remove('nav-open');
+    }));
+
+    updateClock();
+    setInterval(updateClock, 1000);
+
+    const loginForm = document.getElementById('loginForm');
+    if (loginForm) {
+      loginForm.addEventListener('submit', function(event) {
+        event.preventDefault();
+        handleLogin();
+      });
+    }
+
+    const savedUser = sessionStorage.getItem('currentUser');
+    const savedDistrict = sessionStorage.getItem('userDistrik');
+    const savedRole = sessionStorage.getItem('userRole');
+    if (savedUser && savedDistrict && savedRole) {
+      document.getElementById('loginOverlay').style.display = 'none';
+      document.getElementById('mainDashboard').style.display = 'block';
+      initDashboard(savedDistrict, savedRole);
+    }
+  });
+
+  function getSelectedYearValue_() {
+    const el = document.getElementById('filterTahun');
+    return el ? String(el.value || 'SEMUA').trim() : 'SEMUA';
+  }
+
+  function getActiveDistrictParam_() {
+    return (
+      activeDistrictFilter &&
+      String(activeDistrictFilter).trim() !== '' &&
+      String(activeDistrictFilter).toUpperCase() !== 'ALL' &&
+      String(activeRoleFilter || '').toLowerCase() !== 'admin'
+    ) ? activeDistrictFilter : 'ALL';
+  }
+
+  function clampMonitoredLand_(item) {
+    const total = Math.max(0, Number(item?.totalLahan) || 0);
+    const mon = Math.max(0, Number(item?.lahanMonitoring ?? item?.petaniMonitoring) || 0);
+    return total > 0 ? Math.min(total, mon) : mon;
+  }
+
+  function isIcsActiveForSelectedYear_(item, selectedYear) {
+    if (!item || typeof item !== 'object') return false;
+    if (!selectedYear || selectedYear === 'SEMUA') return true;
+    const totalLahan = Math.max(0, Number(item.totalLahan) || 0);
+    const monLahan = Math.max(0, Number(item.lahanMonitoring ?? item.petaniMonitoring) || 0);
+    const monLuas = Math.max(0, Number(item.luasMonitoring) || 0);
+    const skor = Math.max(0, Number(item.skorNKT) || 0);
+    return totalLahan > 0 || monLahan > 0 || monLuas > 0 || skor > 0;
+  }
+
+  function getActiveSummaryEntries_(summary) {
+    const selectedYear = getSelectedYearValue_();
+    return Object.entries(summary || {}).filter(([, item]) => isIcsActiveForSelectedYear_(item, selectedYear));
+  }
+
+  function notifyUser_(icon, title, text) {
+    if (typeof Swal !== 'undefined') {
+      Swal.fire({ icon: icon || 'info', title: title, text: text });
+    } else {
+      alert(title + ': ' + text);
+    }
+  }
+
+  function handleLogin() {
+    const user = document.getElementById('username').value.trim();
+    const pass = document.getElementById('password').value;
+    const errorEl = document.getElementById('loginError');
+    const button = document.getElementById('loginButton');
+    errorEl.textContent = '';
+    if (!user || !pass) { errorEl.textContent = 'Username dan Password harus diisi!'; return; }
+    button.disabled = true;
+    button.textContent = 'Memverifikasi…';
+
+    google.script.run
+      .withSuccessHandler(function(result) {
+        button.disabled = false;
+        button.innerHTML = 'Masuk ke Dashboard <span aria-hidden="true">→</span>';
+        if (result && result.success) {
+          sessionStorage.setItem('currentUser', result.username);
+          sessionStorage.setItem('userDistrik', result.distrik || '');
+          sessionStorage.setItem('userRole', result.role || '');
+          document.getElementById('loginOverlay').style.display = 'none';
+          document.getElementById('mainDashboard').style.display = 'block';
+          initDashboard(result.distrik || '', result.role || '');
+        } else {
+          errorEl.textContent = result && result.message ? result.message : 'Login gagal. Periksa akun Anda.';
+        }
+      })
+      .withFailureHandler(function(err) {
+        button.disabled = false;
+        button.innerHTML = 'Masuk ke Dashboard <span aria-hidden="true">→</span>';
+        errorEl.textContent = 'Terjadi kesalahan sistem: ' + (err && err.message ? err.message : err);
+      })
+      .checkLogin(user, pass);
+  }
+
+  function applyAccessFilterToPayload(res, distrik, role) {
+    const copy = JSON.parse(JSON.stringify(res || {}));
+    let summary = copy.summary || {};
+    const isRestricted =
+      String(distrik || '').trim() &&
+      String(distrik).toUpperCase() !== 'ALL' &&
+      String(role || '').toLowerCase() !== 'admin';
+
+    if (isRestricted) {
+      const allowed = {};
+      Object.keys(summary).forEach(code => {
+        if (String(summary[code].distrik || '').trim().toLowerCase() === String(distrik).trim().toLowerCase()) {
+          allowed[code] = summary[code];
+        }
+      });
+      summary = allowed;
+      copy.exactTotalLuas = null;
+      copy.exactTotalSempadan = null;
+      copy.exactJumlahLahan = null;
+      copy.exactMonitoredLand = null;
+    }
+
+    copy.summary = summary;
+    copy.rawTransactions = Array.isArray(copy.rawTransactions) ? copy.rawTransactions.filter(t => {
+      if (!isRestricted) return true;
+      return !!summary[String(t.kodeIcs || '').trim().toUpperCase()];
+    }) : [];
+    return copy;
+  }
+
+  function initDashboard(distrik, role) {
+    activeDistrictFilter = distrik || '';
+    activeRoleFilter = role || '';
+    const nameEl = document.querySelector('.user-name');
+    if (nameEl) {
+      nameEl.textContent =
+        (sessionStorage.getItem('currentUser') || 'HCV Monitoring') +
+        (distrik && String(distrik).toUpperCase() !== 'ALL' ? ' · ' + distrik : '');
+    }
+
+    google.script.run
+      .withSuccessHandler(function(res) {
+        if (!res || !res.summary) {
+          showLoadError('Server tidak mengembalikan data dashboard yang valid.');
+          return;
+        }
+        const filtered = applyAccessFilterToPayload(res, distrik, role);
+        masterSummary = filtered.summary;
+        rawTransactions = filtered.rawTransactions;
+        currentDashboard = filtered;
+        originalDashboard = JSON.parse(JSON.stringify(filtered));
+        updateDashboard(filtered);
+        initYearFilter();
+        const updated = document.getElementById('lastUpdated');
+        if (updated) updated.textContent = 'Diperbarui ' + new Date().toLocaleString('id-ID');
+      })
+      .withFailureHandler(err => showLoadError(err && err.message ? err.message : 'Gagal mengambil data dari server.'))
+      .getDashboardData();
+  }
+
+  function extractMapMid_(rawVal) {
+    const value = String(rawVal || '').trim();
+    if (!value) return '';
+    const match = value.match(/[?&]mid=([^&#]+)/i);
+    if (!match) return value;
+    try {
+      return decodeURIComponent(match[1]);
+    } catch (err) {
+      return match[1];
+    }
+  }
+
+  function escapeAttr_(val) {
+    return String(val == null ? '' : val)
+      .replace(/&/g, '&amp;')
+      .replace(/"/g, '&quot;')
+      .replace(/'/g, '&#39;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;');
+  }
+
+  function initDaftarPetaNkt_(summaryObj) {
+    if (!summaryObj) return;
+    semuaPetaIcs_ = Object.keys(summaryObj)
+      .map(code => ({ code, ...summaryObj[code] }))
+      .filter(item => extractMapMid_(item.idPetaNKT) !== '');
+    petaPreviewAktif_.clear();
+    renderGridPetaNkt_();
+  }
+
+  function renderGridPetaNkt_() {
+    const container = document.getElementById('petaGridContainer');
+    const countLabel = document.getElementById('petaCountLabel');
+    const searchInput = document.getElementById('petaSearchInput');
+    const q = String(searchInput ? searchInput.value : '').trim().toLowerCase();
+    if (!container) return;
+
+    const list = semuaPetaIcs_.filter(item => {
+      if (!q) return true;
+      return String(item.nama || '').toLowerCase().includes(q) ||
+             String(item.code || '').toLowerCase().includes(q) ||
+             String(item.distrik || '').toLowerCase().includes(q);
+    });
+
+    if (countLabel) countLabel.textContent = `${list.length} dari ${semuaPetaIcs_.length} peta ICS tersedia — klik kartu untuk memperbesar`;
+
+    if (!list.length) {
+      container.innerHTML = '<div class="col-12 text-muted small py-3">Tidak ada peta ICS yang cocok.</div>';
+      return;
+    }
+
+    container.innerHTML = list.map((item, idx) => {
+      const mid = extractMapMid_(item.idPetaNKT);
+      const embedUrl = `https://www.google.com/maps/d/u/0/embed?mid=${encodeURIComponent(mid)}`;
+      const cardKey = `${item.code}_${idx}`;
+      const showIframe = petaPreviewAktif_.has(cardKey) || list.length <= 6;
+      const safeCode = escapeAttr_(item.code);
+      const encodedCode = encodeURIComponent(String(item.code));
+      const encodedCardKey = encodeURIComponent(cardKey);
+
+      return `
+        <div class="col-12 col-sm-6 col-lg-4">
+          <div class="card h-100 shadow-sm border" style="cursor:pointer;overflow:hidden;"
+               onclick="bukaPetaBesarByCode_(decodeURIComponent('${encodedCode}'))">
+            <div class="position-relative bg-light" style="height:210px;">
+              ${
+                showIframe
+                  ? `<iframe src="${escapeAttr_(embedUrl)}" loading="lazy"
+                             style="width:100%;height:100%;border:0;pointer-events:none;"
+                             referrerpolicy="no-referrer-when-downgrade" title="Preview peta ${safeCode}"></iframe>`
+                  : `<div class="d-flex flex-column align-items-center justify-content-center h-100 p-3 text-center">
+                       <span class="small text-muted mb-2">Preview peta siap dimuat</span>
+                       <button type="button" class="btn btn-outline-success btn-sm"
+                               onclick="event.stopPropagation(); aktifkanPreviewPeta_(decodeURIComponent('${encodedCardKey}'))">
+                         Muat Mini Peta
+                       </button>
+                     </div>`
+              }
+              <div class="position-absolute top-0 end-0 m-2">
+                <span class="badge bg-dark bg-opacity-75">Klik Perbesar</span>
+              </div>
+            </div>
+            <div class="card-body py-2 px-3">
+              <div class="fw-semibold small text-truncate">${escapeAttr_(item.nama || item.code)}</div>
+              <div class="text-muted" style="font-size:12px;">${safeCode}${item.distrik ? ' • ' + escapeAttr_(item.distrik) : ''}</div>
+            </div>
+          </div>
+        </div>
+      `;
+    }).join('');
+  }
+
+  function aktifkanPreviewPeta_(cardKey) {
+    petaPreviewAktif_.add(cardKey);
+    renderGridPetaNkt_();
+  }
+
+  function bukaPetaBesarByCode_(code) {
+    const item = semuaPetaIcs_.find(x => String(x.code) === String(code));
+    if (!item) return;
+
+    const mid = extractMapMid_(item.idPetaNKT);
+    if (!mid) return;
+
+    const encoded = encodeURIComponent(mid);
+    const embedUrl = `https://www.google.com/maps/d/u/0/embed?mid=${encoded}`;
+    const viewUrl = `https://www.google.com/maps/d/u/0/viewer?mid=${encoded}`;
+
+    const title = document.getElementById('modalPetaTitle');
+    const link = document.getElementById('modalPetaExternalLink');
+    const modalFrame = document.getElementById('petaModalFrame');
+
+    if (title) title.textContent = `Peta Area NKT — ${item.nama || item.code} (${item.code})`;
+    if (link) link.href = viewUrl;
+    if (modalFrame) modalFrame.src = embedUrl;
+
+    const modalEl = document.getElementById('modalPetaNkt');
+    if (modalEl && typeof bootstrap !== 'undefined' && bootstrap.Modal) {
+      bootstrap.Modal.getOrCreateInstance(modalEl).show();
+    }
+  }
+
+  document.addEventListener('DOMContentLoaded', function () {
+    const modalEl = document.getElementById('modalPetaNkt');
+    if (modalEl) {
+      modalEl.addEventListener('hidden.bs.modal', function () {
+        const modalFrame = document.getElementById('petaModalFrame');
+        if (modalFrame) modalFrame.src = '';
+      });
+    }
+  });
+
+  function bukaTabMenu_(tabName) {
+    // Sembunyikan semua section tab
+    document.querySelectorAll('.tab-section').forEach(sec => {
+      sec.style.display = 'none';
+    });
+
+    const targetId = {
+      dashboard: 'section-dashboard',
+      data: 'section-data-ics',
+      monitoring: 'section-monitoring',
+      peta: 'section-peta-nkt',
+      laporan: 'section-laporan'
+    }[tabName];
+
+    const targetEl = targetId ? document.getElementById(targetId) : null;
+    if (targetEl) targetEl.style.display = 'block';
+
+    // Hanya muat/render grid peta saat tab Peta & Area NKT diklik
+    if (tabName === 'peta') {
+      const srcSummary = (window.lastDashboardData && window.lastDashboardData.summary)
+        || (typeof originalDashboard !== 'undefined' && originalDashboard && originalDashboard.summary)
+        || masterSummary
+        || null;
+      if (srcSummary) initDaftarPetaNkt_(srcSummary);
+    }
+  }
+
+  function logoutDashboard() {
+    sessionStorage.removeItem('currentUser');
+    sessionStorage.removeItem('userDistrik');
+    sessionStorage.removeItem('userRole');
+    location.reload();
+  }
+
+  function initYearFilter() {
+    const select = document.getElementById('filterTahun');
+    if (!select) return;
+    const status = document.getElementById('yearFilterStatus');
+    if (status) status.textContent = 'Memuat daftar tahun dari tanggal Respon_Monitoring tiap ICS…';
+
+    google.script.run
+      .withSuccessHandler(function(years) {
+        const currentValue = select.value || 'SEMUA';
+        select.innerHTML = '<option value="SEMUA">-- Semua Tahun --</option>';
+
+        const yearList = Array.isArray(years) ? years.slice() : [];
+        const has2026 = yearList.some(item => String(typeof item === 'object' ? item.value : item).trim() === '2026');
+        if (!has2026) {
+          yearList.unshift('2026');
+        }
+
+        yearList.forEach(function(item) {
+          if (!item) return;
+          const rawVal = (typeof item === 'object') ? item.value : item;
+          if (rawVal == null || String(rawVal).trim() === '') return;
+          const year = String(rawVal).trim();
+          const label = (typeof item === 'object' && item.text) ? String(item.text) : year;
+          const option = document.createElement('option');
+          option.value = year;
+          option.textContent = label;
+          select.appendChild(option);
+        });
+
+        select.value = Array.from(select.options).some(option => option.value === currentValue) ? currentValue : 'SEMUA';
+        onYearChange(select.value);
+      })
+      .withFailureHandler(function(err) {
+        if (status) status.textContent = 'Gagal memuat daftar tahun: ' + (err && err.message ? err.message : err);
+        onYearChange('SEMUA');
+      })
+      .getAvailableUpdateYears();
+  }
+
+  function onYearChange(selectedYear) {
+    const yearVal = String(selectedYear || 'SEMUA').trim();
+    const distrikParam = getActiveDistrictParam_();
+    loadSummaryData(yearVal);
+    muatLaporanKepatuhanTahunan(yearVal, distrikParam);
+
+    if (yearVal === 'SEMUA' && originalDashboard) {
+      updateDashboard(JSON.parse(JSON.stringify(originalDashboard)));
+      if (lastYearSummaryCache && String(lastYearSummaryCache.filter || 'SEMUA') === 'SEMUA') {
+        syncOverviewWithYearSummary_(lastYearSummaryCache);
+      }
+      return;
+    }
+
+    if (typeof google !== 'undefined' && google.script && google.script.run && typeof google.script.run.getFilteredDashboardData === 'function') {
+      google.script.run
+        .withSuccessHandler(function(res) {
+          if (!res || !res.summary) return;
+          const filtered = applyAccessFilterToPayload(res, activeDistrictFilter, activeRoleFilter);
+          updateDashboard(filtered);
+          if (lastYearSummaryCache && String(lastYearSummaryCache.filter || 'SEMUA') === yearVal) {
+            syncOverviewWithYearSummary_(lastYearSummaryCache);
+          }
+        })
+        .withFailureHandler(function() {
+          if (lastYearSummaryCache && String(lastYearSummaryCache.filter || 'SEMUA') === yearVal) {
+            syncOverviewWithYearSummary_(lastYearSummaryCache);
+          }
+        })
+        .getFilteredDashboardData(yearVal);
+    }
+  }
+
+  function sanitizeAnnualReportSummary_(res) {
+    if (!res || typeof res !== 'object') return res;
+    const copy = JSON.parse(JSON.stringify(res));
+    const ring = copy.ringkasan || {};
+
+    const totalLahan = Math.max(0, Number(ring.totalLahan) || 0);
+    const rawMonLahan = Math.max(0, Number(ring.lahanDimonitor) || 0);
+    const monLahan = totalLahan > 0 ? Math.min(totalLahan, rawMonLahan) : rawMonLahan;
+    const rasioLahanPct = totalLahan > 0
+      ? Math.min(100, Math.round(((monLahan / totalLahan) * 100) * 10) / 10)
+      : 0;
+
+    const totalLuas = Math.max(0, Number(ring.totalLuasHa) || 0);
+    const rawMonLuas = Math.max(0, Number(ring.luasDimonitorHa) || 0);
+    const monLuas = totalLuas > 0 ? Math.min(totalLuas, rawMonLuas) : rawMonLuas;
+    const rasioLuasPct = totalLuas > 0
+      ? Math.min(100, Math.round(((monLuas / totalLuas) * 100) * 10) / 10)
+      : 0;
+
+    const totalSempadan = Math.max(0, Number(ring.totalSempadanM) || 0);
+    const rawMonSempadan = Math.max(0, Number(ring.sempadanDimonitorM) || 0);
+    const monSempadan = totalSempadan > 0 ? Math.min(totalSempadan, rawMonSempadan) : rawMonSempadan;
+
+    copy.ringkasan = {
+      ...ring,
+      totalLahan: totalLahan,
+      lahanDimonitor: monLahan,
+      rasioLahanPct: rasioLahanPct,
+      totalLuasHa: totalLuas,
+      luasDimonitorHa: monLuas,
+      rasioLuasPct: rasioLuasPct,
+      totalSempadanM: totalSempadan,
+      sempadanDimonitorM: monSempadan
+    };
+
+    if (copy.narasi) {
+      copy.narasi.sosial =
+        `Dari total ${totalLahan.toLocaleString('id-ID')} lahan, lahan yang dimonitor mencapai ${monLahan.toLocaleString('id-ID')} lahan ` +
+        `(${rasioLahanPct.toLocaleString('id-ID', { minimumFractionDigits: 1, maximumFractionDigits: 1 })}%). ` +
+        `Luas lahan yang telah dimonitor sebesar ${formatID(monLuas)} ha dari total ${formatID(totalLuas)} ha, ` +
+        `sedangkan panjang sempadan yang terpantau sebesar ${formatID(monSempadan)} m dari total ${formatID(totalSempadan)} m. ` +
+        `Data ini menggambarkan cakupan kegiatan pemantauan pada area anggota ICS.`;
+    }
+
+    return copy;
+  }
+
+  function muatLaporanKepatuhanTahunan(tahun, distrik = 'ALL') {
+    google.script.run
+      .withSuccessHandler(function (rawRes) {
+        if (!rawRes || !rawRes.ok) return;
+        const res = sanitizeAnnualReportSummary_(rawRes);
+        lastAnnualReportData = res;
+
+        const ring = res.ringkasan || {};
+        const skorNum = Number(ring.skorGlobal || 0);
+        const totalLahanNum = Math.max(0, Number(ring.totalLahan || 0));
+        const monLahanNum = totalLahanNum > 0
+          ? Math.min(totalLahanNum, Math.max(0, Number(ring.lahanDimonitor || 0)))
+          : Math.max(0, Number(ring.lahanDimonitor || 0));
+
+        const subEl = document.getElementById('lt-subtitle');
+        const skorEl = document.getElementById('ltSkorVal');
+        const lahanEl = document.getElementById('ltLahanVal');
+        const luasEl = document.getElementById('ltLuasVal');
+        const sempadanEl = document.getElementById('ltSempadanVal');
+        const hcvEl = document.getElementById('ltHcvRspoText');
+        const sosialEl = document.getElementById('ltSosialText');
+        const capEl = document.getElementById('ltCapText');
+
+        if (subEl) {
+          subEl.textContent = 'Periode aktif: ' + (res.labelTahun || tahun) + ' • Skor Global: ' + skorNum.toFixed(2).replace('.', ',') + ' / 5';
+        }
+        if (skorEl) skorEl.textContent = skorNum.toFixed(2).replace('.', ',') + ' / 5 (' + (ring.kategoriGlobal || '-') + ')';
+        if (lahanEl) lahanEl.textContent = totalLahanNum.toLocaleString('id-ID') + ' / ' + monLahanNum.toLocaleString('id-ID');
+        if (luasEl) luasEl.textContent = formatID(ring.luasDimonitorHa || 0) + ' ha';
+        if (sempadanEl) sempadanEl.textContent = formatID(ring.sempadanDimonitorM || 0) + ' m';
+        if (hcvEl) hcvEl.textContent = res.narasi && res.narasi.hcvRspo ? res.narasi.hcvRspo : '';
+        if (sosialEl) sosialEl.textContent = res.narasi && res.narasi.sosial ? res.narasi.sosial : '';
+        if (capEl) capEl.textContent = res.narasi && res.narasi.cap ? res.narasi.cap : '';
+      })
+      .withFailureHandler(function (err) {
+        console.error('Gagal memuat laporan tahunan:', err);
+      })
+      .getLaporanKepatuhanTahunan(tahun, distrik);
+  }
+
+  function buildAnnualReportMarkdown_(res) {
+    const r = res.ringkasan || {};
+    const dist = res.kategoriDistribusi || {};
+    const indRows = (res.indikator || []).map((x, idx) =>
+      `| ${idx + 1} | ${x.label} | ${Number(x.rataRata || 0).toFixed(2).replace('.', ',')} | ${x.jumlahSampel || 0} |`
+    ).join('\n');
+
+    const icsRows = (res.daftarIcs || []).map((x, idx) => {
+      const tLahan = Math.max(0, Number(x.totalLahan) || 0);
+      const mLahan = tLahan > 0 ? Math.min(tLahan, Math.max(0, Number(x.lahanDimonitor) || 0)) : Math.max(0, Number(x.lahanDimonitor) || 0);
+      return `| ${idx + 1} | ${x.kode} | ${x.nama} | ${x.distrik} | ${mLahan}/${tLahan} | ${formatID(x.luasDimonitor)}/${formatID(x.totalLuas)} ha | ${formatID(x.sempadanDimonitor)}/${formatID(x.totalSempadan)} m | ${Number(x.skorNKT || 0).toFixed(2).replace('.', ',')} |`;
+    }).join('\n');
+
+    return [
+      `# Laporan Tahunan Pemantauan Kepatuhan RSPO, HCV (NKT) & Sosial`,
+      `**Periode:** ${res.labelTahun || res.tahun}  `,
+      `**Wilayah / Distrik:** ${res.distrik || 'Semua Distrik'}  `,
+      `**Standar Acuan:** RSPO Independent Smallholder (ISH) Standard & NDPE  `,
+      ``,
+      `## 1. Ringkasan Eksekutif & Kinerja Global`,
+      `- **Skor Rata-rata NKT:** ${Number(r.skorGlobal || 0).toFixed(2).replace('.', ',')} / 5,00 (${r.kategoriGlobal || '-'})`,
+      `- **Total Unit ICS:** ${r.totalIcs || 0} ICS (Sangat Baik: ${dist.sangatBaik || 0}, Baik: ${dist.baik || 0}, Sedang: ${dist.sedang || 0}, Buruk: ${dist.buruk || 0}, Sangat Buruk: ${dist.sangatBuruk || 0})`,
+      `- **Cakupan Lahan Dimonitor:** ${Number(r.lahanDimonitor || 0).toLocaleString('id-ID')} dari ${Number(r.totalLahan || 0).toLocaleString('id-ID')} lahan (${r.rasioLahanPct || 0}%)`,
+      `- **Cakupan Luas Dimonitor:** ${formatID(r.luasDimonitorHa || 0)} ha dari ${formatID(r.totalLuasHa || 0)} ha (${r.rasioLuasPct || 0}%)`,
+      `- **Cakupan Sempadan Dimonitor:** ${formatID(r.sempadanDimonitorM || 0)} m dari ${formatID(r.totalSempadanM || 0)} m`,
+      ``,
+      `## 2. Evaluasi Kepatuhan HCV (NKT) & RSPO`,
+      res.narasi?.hcvRspo || '',
+      ``,
+      `### Rincian Skor 9 Indikator`,
+      `| No | Indikator Pemantauan | Skor Rata-rata | Jumlah Sampel ICS |`,
+      `|---:|---|---:|---:|`,
+      indRows,
+      ``,
+      `## 3. Evaluasi Aspek Sosial & Cakupan Area`,
+      res.narasi?.sosial || '',
+      ``,
+      `## 4. Rencana Tindakan Perbaikan (Corrective Action Plan / CAP)`,
+      res.narasi?.cap || '',
+      ``,
+      `## 5. Rekapitulasi Kinerja per Unit ICS`,
+      `| No | Kode ICS | Nama ICS | Distrik | Lahan Dimonitor | Luas Dimonitor | Sempadan Dimonitor | Skor NKT |`,
+      `|---:|---|---|---|---|---|---|---:|`,
+      icsRows,
+      ``,
+      `## 6. Prompt Analisis AI (Gemini / ChatGPT)`,
+      `> "Analisis laporan kepatuhan RSPO, HCV, dan Sosial ini. Identifikasi risiko kepatuhan paling kritis terhadap standar RSPO Independent Smallholder dan komitmen NDPE, susun peringkat prioritas pendampingan ICS untuk periode berikutnya, dan buat ringkasan eksekutif siap audit dalam Bahasa Indonesia dan Bahasa Inggris."`
+    ].join('\n');
+  }
+
+  function triggerFileDownload_(filename, mimeType, content) {
+    const blob = new Blob([content], { type: mimeType });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = filename;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  }
+
+  function downloadLaporanMarkdown() {
+    if (!lastAnnualReportData || !lastAnnualReportData.ok) {
+      notifyUser_('warning', 'Data Belum Siap', 'Tunggu hingga laporan tahunan selesai dimuat.');
+      return;
+    }
+    const mdText = buildAnnualReportMarkdown_(lastAnnualReportData);
+    const safeYear = String(lastAnnualReportData.tahun || 'SEMUA').replace(/[^a-zA-Z0-9_-]/g, '_');
+    triggerFileDownload_(
+      `Laporan_Kepatuhan_RSPO_HCV_Sosial_${safeYear}.md`,
+      'text/markdown;charset=utf-8;',
+      mdText
+    );
+  }
+
+  function downloadLaporanWord() {
+    if (!lastAnnualReportData || !lastAnnualReportData.ok) {
+      notifyUser_('warning', 'Data Belum Siap', 'Tunggu hingga laporan tahunan selesai dimuat.');
+      return;
+    }
+    const r = lastAnnualReportData.ringkasan || {};
+    const dist = lastAnnualReportData.kategoriDistribusi || {};
+    const indRowsHtml = (lastAnnualReportData.indikator || []).map((x, idx) =>
+      `<tr>
+        <td style="border:1px solid #cbd5e1;padding:6px;">${idx + 1}</td>
+        <td style="border:1px solid #cbd5e1;padding:6px;">${escapeHTML(x.label)}</td>
+        <td style="border:1px solid #cbd5e1;padding:6px;text-align:right;">${Number(x.rataRata || 0).toFixed(2).replace('.', ',')}</td>
+        <td style="border:1px solid #cbd5e1;padding:6px;text-align:right;">${Number(x.jumlahSampel || 0)}</td>
+      </tr>`
+    ).join('');
+
+    const icsRowsHtml = (lastAnnualReportData.daftarIcs || []).map((x, idx) => {
+      const tLahan = Math.max(0, Number(x.totalLahan) || 0);
+      const mLahan = tLahan > 0 ? Math.min(tLahan, Math.max(0, Number(x.lahanDimonitor) || 0)) : Math.max(0, Number(x.lahanDimonitor) || 0);
+      return `<tr>
+        <td style="border:1px solid #cbd5e1;padding:6px;">${idx + 1}</td>
+        <td style="border:1px solid #cbd5e1;padding:6px;">${escapeHTML(x.kode)}</td>
+        <td style="border:1px solid #cbd5e1;padding:6px;">${escapeHTML(x.nama)}</td>
+        <td style="border:1px solid #cbd5e1;padding:6px;">${escapeHTML(x.distrik)}</td>
+        <td style="border:1px solid #cbd5e1;padding:6px;text-align:right;">${mLahan}/${tLahan}</td>
+        <td style="border:1px solid #cbd5e1;padding:6px;text-align:right;">${formatID(x.luasDimonitor)} / ${formatID(x.totalLuas)} ha</td>
+        <td style="border:1px solid #cbd5e1;padding:6px;text-align:right;">${formatID(x.sempadanDimonitor)} / ${formatID(x.totalSempadan)} m</td>
+        <td style="border:1px solid #cbd5e1;padding:6px;text-align:right;">${Number(x.skorNKT || 0).toFixed(2).replace('.', ',')}</td>
+      </tr>`;
+    }).join('');
+
+    const htmlDoc = `
+      <html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:w="urn:schemas-microsoft-com:office:word" xmlns="http://www.w3.org/TR/REC-html40">
+      <head><meta charset="utf-8"><title>Laporan Kepatuhan RSPO HCV Sosial</title></head>
+      <body style="font-family:Calibri,Arial,sans-serif;line-height:1.5;color:#142a24;">
+        <h2 style="color:#073f31;margin-bottom:4px;">Laporan Tahunan Pemantauan Kepatuhan RSPO, HCV (NKT) &amp; Sosial</h2>
+        <p style="margin-top:0;">
+          <strong>Periode:</strong> ${escapeHTML(lastAnnualReportData.labelTahun || lastAnnualReportData.tahun || '')} |
+          <strong>Wilayah:</strong> ${escapeHTML(lastAnnualReportData.distrik || 'Semua Distrik')} |
+          <strong>Skor Global:</strong> ${Number(r.skorGlobal || 0).toFixed(2).replace('.', ',')} / 5 (${escapeHTML(r.kategoriGlobal || '')})
+        </p>
+        <p>
+          <strong>Distribusi ICS:</strong> Sangat Baik (${dist.sangatBaik || 0}), Baik (${dist.baik || 0}), Sedang (${dist.sedang || 0}), Buruk (${dist.buruk || 0}), Sangat Buruk (${dist.sangatBuruk || 0}) |
+          <strong>Lahan Dimonitor:</strong> ${Number(r.lahanDimonitor || 0).toLocaleString('id-ID')} / ${Number(r.totalLahan || 0).toLocaleString('id-ID')} (${r.rasioLahanPct || 0}%) |
+          <strong>Luas Dimonitor:</strong> ${formatID(r.luasDimonitorHa || 0)} / ${formatID(r.totalLuasHa || 0)} ha |
+          <strong>Sempadan Dimonitor:</strong> ${formatID(r.sempadanDimonitorM || 0)} / ${formatID(r.totalSempadanM || 0)} m
+        </p>
+
+        <h3 style="color:#0b5c45;">1. Kepatuhan HCV (NKT) &amp; RSPO</h3>
+        <p style="text-align:justify;">${escapeHTML(lastAnnualReportData.narasi?.hcvRspo || '')}</p>
+
+        <h3 style="color:#0b5c45;">2. Aspek Sosial &amp; Cakupan Area</h3>
+        <p style="text-align:justify;">${escapeHTML(lastAnnualReportData.narasi?.sosial || '')}</p>
+
+        <h3 style="color:#0b5c45;">3. Rencana Tindakan Perbaikan (CAP)</h3>
+        <p style="text-align:justify;">${escapeHTML(lastAnnualReportData.narasi?.cap || '')}</p>
+
+        <h3 style="color:#0b5c45;">4. Rincian Skor 9 Indikator</h3>
+        <table style="width:100%;border-collapse:collapse;font-size:10pt;">
+          <thead>
+            <tr style="background:#e7f7ef;">
+              <th style="border:1px solid #cbd5e1;padding:6px;text-align:left;">No</th>
+              <th style="border:1px solid #cbd5e1;padding:6px;text-align:left;">Indikator Pemantauan</th>
+              <th style="border:1px solid #cbd5e1;padding:6px;text-align:right;">Skor Rata-rata</th>
+              <th style="border:1px solid #cbd5e1;padding:6px;text-align:right;">Sampel ICS</th>
+            </tr>
+          </thead>
+          <tbody>${indRowsHtml}</tbody>
+        </table>
+
+        <h3 style="color:#0b5c45;">5. Rekapitulasi per Unit ICS</h3>
+        <table style="width:100%;border-collapse:collapse;font-size:9.5pt;">
+          <thead>
+            <tr style="background:#e7f7ef;">
+              <th style="border:1px solid #cbd5e1;padding:6px;text-align:left;">No</th>
+              <th style="border:1px solid #cbd5e1;padding:6px;text-align:left;">Kode</th>
+              <th style="border:1px solid #cbd5e1;padding:6px;text-align:left;">Nama ICS</th>
+              <th style="border:1px solid #cbd5e1;padding:6px;text-align:left;">Distrik</th>
+              <th style="border:1px solid #cbd5e1;padding:6px;text-align:right;">Lahan</th>
+              <th style="border:1px solid #cbd5e1;padding:6px;text-align:right;">Luas (ha)</th>
+              <th style="border:1px solid #cbd5e1;padding:6px;text-align:right;">Sempadan (m)</th>
+              <th style="border:1px solid #cbd5e1;padding:6px;text-align:right;">Skor</th>
+            </tr>
+          </thead>
+          <tbody>${icsRowsHtml}</tbody>
+        </table>
+      </body></html>`;
+
+    const safeYear = String(lastAnnualReportData.tahun || 'SEMUA').replace(/[^a-zA-Z0-9_-]/g, '_');
+    triggerFileDownload_(
+      `Laporan_Kepatuhan_RSPO_HCV_Sosial_${safeYear}.doc`,
+      'application/msword;charset=utf-8;',
+      '\ufeff' + htmlDoc
+    );
+  }
+
+  function syncOverviewWithYearSummary_(summary) {
+    if (!summary) return;
+
+    const yearIcs = Number(summary.totalICS);
+    const yearLand = Number(summary.jumlahLahan);
+    const yearMonLand = Number(summary.lahanDimonitor);
+    const yearArea = Number(summary.totalLuas);
+    const yearMonArea = Number(summary.luasDimonitor);
+    const yearSempadan = Number(summary.totalPanjangSempadan);
+    const yearMonSempadan = Number(summary.sempadanDimonitor);
+
+    if (Number.isFinite(yearIcs) && yearIcs >= 0) {
+      document.getElementById('totalICS').textContent = yearIcs.toLocaleString('id-ID');
+    }
+    if (Number.isFinite(yearLand) && yearLand >= 0) {
+      document.getElementById('totalPetani').textContent = yearLand.toLocaleString('id-ID');
+    }
+    if (Number.isFinite(yearMonLand) && yearMonLand >= 0) {
+      const safeMonLand = Number.isFinite(yearLand) && yearLand > 0
+        ? Math.min(yearMonLand, yearLand)
+        : yearMonLand;
+      document.getElementById('monPetani').textContent = safeMonLand.toLocaleString('id-ID');
+      const pctLand = yearLand > 0
+        ? ((safeMonLand / yearLand) * 100).toLocaleString('id-ID', { maximumFractionDigits: 1 })
+        : '0';
+      document.getElementById('monLandPct').textContent = `${pctLand}% dari total lahan`;
+    }
+    if (Number.isFinite(yearArea) && yearArea >= 0) {
+      document.getElementById('totalLuas').textContent = formatID(yearArea);
+    }
+    if (Number.isFinite(yearMonArea) && yearMonArea >= 0) {
+      const safeMonArea = Number.isFinite(yearArea) && yearArea > 0
+        ? Math.min(yearMonArea, yearArea)
+        : yearMonArea;
+      document.getElementById('monLuas').textContent = formatID(safeMonArea);
+      const pctArea = yearArea > 0
+        ? ((safeMonArea / yearArea) * 100).toLocaleString('id-ID', { maximumFractionDigits: 1 })
+        : '0';
+      document.getElementById('monAreaPct').textContent = `${pctArea}% dari total luas`;
+    }
+    if (Number.isFinite(yearSempadan) && yearSempadan >= 0) {
+      document.getElementById('totalSempadan').textContent = formatID(yearSempadan);
+    }
+    if (Number.isFinite(yearMonSempadan) && yearMonSempadan >= 0) {
+      const safeMonSempadan = Number.isFinite(yearSempadan) && yearSempadan > 0
+        ? Math.min(yearMonSempadan, yearSempadan)
+        : yearMonSempadan;
+      document.getElementById('monSempadan').textContent = formatID(safeMonSempadan);
+    }
+  }
+
+  function loadSummaryData(filterValue) {
+    const status = document.getElementById('yearFilterStatus');
+    const selectedYear = String(filterValue || 'SEMUA').trim();
+    if (status) status.textContent = 'Memuat rekapitulasi data lahan & metrik tambahan…';
+
+    google.script.run
+      .withSuccessHandler(function(summary) {
+        summary = summary || {};
+        lastYearSummaryCache = summary;
+        syncOverviewWithYearSummary_(summary);
+        document.getElementById('valTotalICS').textContent = Number(summary.totalICS || 0).toLocaleString('id-ID');
+        document.getElementById('valJumlahLahan').textContent = Number(summary.jumlahLahan || 0).toLocaleString('id-ID');
+        document.getElementById('valTotalLuas').textContent = formatID(summary.totalLuas || 0);
+        document.getElementById('valTotalSempadan').textContent = formatID(summary.totalPanjangSempadan || 0);
+        document.getElementById('valIcsBaik').textContent = Number(summary.totalIcsBaik || 0).toLocaleString('id-ID');
+        document.getElementById('valLahanMonitor').textContent = Number(summary.lahanDimonitor || 0).toLocaleString('id-ID');
+        document.getElementById('valLuasMonitor').textContent = formatID(summary.luasDimonitor || 0);
+        document.getElementById('valLuasBaik').textContent = formatID(summary.luasKategoriBaik || 0);
+        document.getElementById('valIcsNkt1And4').textContent = Number(summary.totalIcsNkt1And4 || 0).toLocaleString('id-ID');
+        document.getElementById('valIcsNkt1And3And4').textContent = Number(summary.totalIcsNkt1And3And4 || 0).toLocaleString('id-ID');
+        const nkt14AreaEl = document.getElementById('valLuasNkt1And4');
+        const nkt134AreaEl = document.getElementById('valLuasNkt1And3And4');
+        if (nkt14AreaEl) nkt14AreaEl.textContent = 'Luas: ' + formatID(summary.luasNkt1And4 || 0) + ' ha';
+        if (nkt134AreaEl) nkt134AreaEl.textContent = 'Luas: ' + formatID(summary.luasNkt1And3And4 || 0) + ' ha';
+
+        if (status) {
+          const label = selectedYear === 'SEMUA' ? 'semua tahun monitoring' : 'tahun monitoring ' + selectedYear;
+          status.textContent = 'Ringkasan data lahan berhasil diperbarui untuk ' + label + '.';
+        }
+      })
+      .withFailureHandler(function(err) {
+        if (status) status.textContent = 'Gagal memuat rekapitulasi: ' + (err && err.message ? err.message : err);
+      })
+      .getSummaryBySelectedYear(selectedYear);
+  }
+
+  function exportFilteredDataToExcel() {
+    const selectedYear = getSelectedYearValue_();
+    const status = document.getElementById('yearFilterStatus');
+    if (status) status.textContent = 'Menyiapkan file Excel untuk tahun ' + selectedYear + '…';
+
+    google.script.run
+      .withSuccessHandler(function(response) {
+        if (!response || !Array.isArray(response.headers) ||
+            !Array.isArray(response.data) || response.data.length === 0) {
+          notifyUser_('warning', 'Data Kosong', 'Tidak ada data untuk diekspor pada tahun ' + selectedYear);
+          if (status) status.textContent = 'Ekspor dibatalkan: Tidak ada data.';
+          return;
+        }
+
+        if (typeof XLSX === 'undefined') {
+          notifyUser_('error', 'Library Tidak Tersedia', 'Library Excel belum berhasil dimuat. Periksa koneksi internet lalu muat ulang halaman.');
+          if (status) status.textContent = 'Ekspor gagal: library Excel tidak tersedia.';
+          return;
+        }
+
+        const rows = [response.headers, ...response.data];
+        const worksheet = XLSX.utils.aoa_to_sheet(rows);
+        const workbook = XLSX.utils.book_new();
+        XLSX.utils.book_append_sheet(workbook, worksheet, 'Tahun ' + selectedYear);
+        XLSX.writeFile(workbook, 'Data_Lahan_NKT_' + selectedYear + '.xlsx');
+
+        if (status) status.textContent = 'File Excel tahun ' + selectedYear + ' berhasil diunduh.';
+      })
+      .withFailureHandler(function(err) {
+        notifyUser_('error', 'Gagal Ekspor', 'Gagal mengekspor data: ' + (err && err.message ? err.message : err));
+        if (status) status.textContent = 'Gagal melakukan ekspor data.';
+      })
+      .getExportDataByYear(selectedYear);
+  }
+
+  function toggleSidebar() {
+    document.body.classList.toggle('nav-open');
+  }
+
+  function toggleTheme() {
+    document.body.classList.toggle('dark');
+    document.getElementById('themeBtn').textContent = document.body.classList.contains('dark') ? '☀' : '◐';
+    if (currentDashboard) {
+      renderChart(currentDashboard.summary || {});
+      renderCategoryChart(currentDashboard.summary || {});
+    }
+  }
+
+  function updateClock() {
+    const el = document.getElementById('clock');
+    if (el) el.textContent = new Date().toLocaleString('id-ID', { dateStyle: 'medium', timeStyle: 'short' });
+  }
+
+  function escapeHTML(value) {
+    return String(value ?? '').replace(/[&<>"']/g, ch => ({
+      '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+    }[ch]));
+  }
+
+  function formatID(value, decimals = 2) {
+    const n = Number(value);
+    return (Number.isFinite(n) ? n : 0).toLocaleString('id-ID', {
+      minimumFractionDigits: decimals,
+      maximumFractionDigits: decimals
+    });
+  }
+
+  function formatJenisNKT(item) {
+    const rawList = Array.isArray(item?.nktKelolaPantau) ? item.nktKelolaPantau : [];
+    const cleaned = Array.from(new Set(
+      rawList
+        .map(v => Number(String(v).replace(/[^0-9]/g, '')))
+        .filter(n => Number.isInteger(n) && n >= 1 && n <= 6)
+    )).sort((a, b) => a - b);
+    return cleaned.length ? 'NKT ' + cleaned.join(', ') : '—';
+  }
+
+  function getScore(item) {
+    return Number(item?.skorNKT) || 0;
+  }
+
+  function getCategory(score) {
+    const n = Number(score) || 0;
+    if (n >= 4.5) return { label: 'Sangat Baik', className: 'status-good', color: '#0d9b6c' };
+    if (n >= 3.5) return { label: 'Baik', className: 'status-good', color: '#50a96b' };
+    if (n >= 2.5) return { label: 'Sedang', className: 'status-mid', color: '#d99b13' };
+    if (n >= 1.5) return { label: 'Buruk', className: 'status-low', color: '#e07850' };
+    return { label: 'Sangat Buruk', className: 'status-low', color: '#d63e4d' };
+  }
+
+  function showLoadError(message) {
+    document.getElementById('tableBody').innerHTML = `<tr><td colspan="13" class="text-danger p-4">Gagal memuat data: ${escapeHTML(message)}</td></tr>`;
+    document.getElementById('avgIndicatorsRow').innerHTML = `<div class="text-danger">${escapeHTML(message)}</div>`;
+  }
+
+  function updateDashboard(res) {
+    currentDashboard = res;
+    const summary = res.summary || {};
+    const activeEntries = getActiveSummaryEntries_(summary);
+    const items = activeEntries.map(([, x]) => x);
+
+    const totalLand = Number.isFinite(Number(res.exactJumlahLahan))
+      ? Number(res.exactJumlahLahan)
+      : items.reduce((s, x) => s + (Number(x.totalLahan) || 0), 0);
+
+    const rawMonitoredLand = Number.isFinite(Number(res.exactMonitoredLand))
+      ? Number(res.exactMonitoredLand)
+      : items.reduce((s, x) => s + clampMonitoredLand_(x), 0);
+    const monitoredLand = totalLand > 0 ? Math.min(rawMonitoredLand, totalLand) : rawMonitoredLand;
+
+    const totalArea = Number.isFinite(Number(res.exactTotalLuas))
+      ? Number(res.exactTotalLuas)
+      : items.reduce((s, x) => s + (Number(x.totalLuas) || 0), 0);
+    const rawMonitoredArea = items.reduce((s, x) => s + (Number(x.luasMonitoring) || 0), 0);
+    const monitoredArea = totalArea > 0 ? Math.min(rawMonitoredArea, totalArea) : rawMonitoredArea;
+
+    const totalSempadan = Number.isFinite(Number(res.exactTotalSempadan))
+      ? Number(res.exactTotalSempadan)
+      : items.reduce((s, x) => s + (Number(x.totalSempadan) || 0), 0);
+    const score = Number(res.rataRataGlobal) || 0;
+
+    document.getElementById('totalICS').textContent = items.length.toLocaleString('id-ID');
+    document.getElementById('totalPetani').textContent = totalLand.toLocaleString('id-ID');
+    document.getElementById('totalSempadan').textContent = formatID(totalSempadan);
+    document.getElementById('monSempadan').textContent = formatID(
+      items.reduce((s, x) => s + (Number(x.sungaiMonitoring ?? x.sempadanMonitoring ?? x.monSempadan) || 0), 0)
+    );
+    document.getElementById('totalLuas').textContent = formatID(totalArea);
+    document.getElementById('monPetani').textContent = monitoredLand.toLocaleString('id-ID');
+    document.getElementById('monLuas').textContent = formatID(monitoredArea);
+    document.getElementById('globalScore').textContent = score.toFixed(2);
+
+    const cat = getCategory(score);
+    document.getElementById('globalCategory').textContent = cat.label.toUpperCase();
+    document.getElementById('heroScore').textContent = score.toFixed(2) + ' / 5';
+    document.getElementById('heroStatus').textContent = cat.label;
+    document.getElementById('monLandPct').textContent = `${totalLand ? ((monitoredLand / totalLand) * 100).toLocaleString('id-ID', { maximumFractionDigits: 1 }) : '0'}% dari total lahan`;
+    document.getElementById('monAreaPct').textContent = `${totalArea ? ((monitoredArea / totalArea) * 100).toLocaleString('id-ID', { maximumFractionDigits: 1 }) : '0'}% dari total luas`;
+
+    const averages = Array.isArray(res.finalRataGlobalIndikator) ? res.finalRataGlobalIndikator : [];
+    document.getElementById('avgIndicatorsRow').innerHTML = INDICATORS.map((name, i) => {
+      const v = Number(averages[i]) || 0;
+      const pct = Math.max(0, Math.min(100, v / 5 * 100));
+      return `<div class="indicator-row"><div class="indicator-name">${escapeHTML(name)}</div><div class="indicator-track"><div class="indicator-fill" style="width:${pct}%"></div></div><div class="indicator-score">${formatID(v, 1)}</div></div>`;
+    }).join('');
+
+    renderTable(summary);
+    renderChart(summary);
+    renderCategoryChart(summary);
+  }
+
+  function renderTable(summary) {
+    const tbody = document.getElementById('tableBody');
+    if (!tbody) return;
+    tbody.innerHTML = '';
+
+    const entries = getActiveSummaryEntries_(summary).sort((a, b) =>
+      String(a[1]?.distrik || '').localeCompare(String(b[1]?.distrik || ''), 'id') ||
+      String(a[1]?.nama || '').localeCompare(String(b[1]?.nama || ''), 'id')
+    );
+
+    if (!entries.length) {
+      tbody.innerHTML = '<tr><td colspan="13" class="loading">Belum ada data ICS yang tersedia untuk periode ini.</td></tr>';
+      return;
+    }
+
+    let lastDistrict = null;
+    let index = 0;
+
+    entries.forEach(([kode, item]) => {
+      item = item || {};
+      const district = item.distrik || 'Tidak diketahui';
+
+      if (district !== lastDistrict) {
+        tbody.insertAdjacentHTML(
+          'beforeend',
+          `<tr class="district-row"><td colspan="13">⌖ DISTRIK: ${escapeHTML(district)}</td></tr>`
+        );
+        lastDistrict = district;
+      }
+
+      index++;
+      const jenisNktLabel = formatJenisNKT(item);
+      const totalLahan = Number(item.totalLahan) || 0;
+      const monLahan = clampMonitoredLand_(item);
+      const totalArea = Number(item.totalLuas) || 0;
+      const monArea = Number(item.luasMonitoring) || 0;
+      const progress = totalArea > 0 ? Math.max(0, Math.min(100, (monArea / totalArea) * 100)) : 0;
+      const monSempadan = Number(item.sungaiMonitoring ?? item.sempadanMonitoring ?? item.monSempadan ?? 0) || 0;
+      const cat = getCategory(getScore(item));
+      const tr = document.createElement('tr');
+
+      tr.innerHTML = `
+        <td>${index}</td>
+        <td>
+          <button class="ics-link" type="button">${escapeHTML(item.nama || kode)}</button>
+          <div class="small text-secondary">${escapeHTML(kode)}</div>
+        </td>
+        <td>${escapeHTML(district)}</td>
+        <td><span class="nkt-badge">${escapeHTML(jenisNktLabel)}</span></td>
+        <td>${totalLahan.toLocaleString('id-ID')}</td>
+        <td>${monLahan.toLocaleString('id-ID')}</td>
+        <td>${formatID(totalArea)}</td>
+        <td>${formatID(monArea)}</td>
+        <td>${formatID(item.totalSempadan)}</td>
+        <td>${formatID(monSempadan)}</td>
+        <td class="fw-bold">${formatID(getScore(item))}</td>
+        <td><span class="status-pill ${cat.className}">${cat.label}</span></td>
+        <td>
+          <button class="tool-btn me-1" type="button" aria-label="Detail ICS">↗</button>
+          <button class="tool-btn" type="button" aria-label="Peta NKT">⌖</button>
+          <div class="progress mt-2">
+            <div class="progress-bar" style="width:${progress}%"></div>
+          </div>
+        </td>`;
+
+      const openDetail = () => openICSMenu(item.ssId || '', item.nama || kode);
+      tr.querySelector('.ics-link').addEventListener('click', openDetail);
+
+      const buttons = tr.querySelectorAll('td:last-child button');
+      buttons[0].addEventListener('click', openDetail);
+      buttons[1].addEventListener('click', () => showMap(item.ssId || ''));
+
+      tbody.appendChild(tr);
+    });
+  }
+
+  function renderChart(summary) {
+    const ctx = document.getElementById('icsChart');
+    if (!ctx || typeof Chart === 'undefined') return;
+    if (chartInstance) chartInstance.destroy();
+    const entries = getActiveSummaryEntries_(summary).sort((a, b) => String(a[1].nama || '').localeCompare(String(b[1].nama || ''), 'id'));
+    const textColor = getComputedStyle(document.body).getPropertyValue('--muted').trim() || '#6b7d77';
+
+    chartInstance = new Chart(ctx, {
+      type: 'bar',
+      data: {
+        labels: entries.map(([k, x]) => x.nama || k),
+        datasets: [{
+          label: 'Skor NKT',
+          data: entries.map(([, x]) => getScore(x)),
+          backgroundColor: entries.map(([, x]) => getScore(x) >= 3.5 ? '#20b982' : getScore(x) >= 2.5 ? '#f4bb3c' : '#ed8065'),
+          borderRadius: 6,
+          maxBarThickness: 38
+        }]
+      },
+      options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        scales: {
+          y: { min: 0, max: 5, ticks: { stepSize: 1, color: textColor }, grid: { color: 'rgba(148,163,184,.17)' }, title: { display: true, text: 'Skor (1–5)', color: textColor } },
+          x: { ticks: { color: textColor, maxRotation: 45, minRotation: 0 }, grid: { display: false } }
+        },
+        plugins: {
+          legend: { display: false },
+          tooltip: { callbacks: { label: c => `Skor: ${Number(c.raw).toFixed(2)}` } }
+        }
+      }
+    });
+  }
+
+  function renderCategoryChart(summary) {
+    const ctx = document.getElementById('categoryChart');
+    if (!ctx || typeof Chart === 'undefined') return;
+    const entries = getActiveSummaryEntries_(summary).map(([, x]) => x);
+
+    const categoryDefs = [
+      { label: 'Sangat Baik (≥ 4.5)', min: 4.5, color: '#0d9b6c' },
+      { label: 'Baik (3.5 - 4.4)', min: 3.5, color: '#50c878' },
+      { label: 'Sedang (2.5 - 3.4)', min: 2.5, color: '#f5b82e' },
+      { label: 'Buruk (1.5 - 2.4)', min: 1.5, color: '#f07855' },
+      { label: 'Sangat Buruk (< 1.5)', min: 0, color: '#e5484d' }
+    ];
+
+    const counts = categoryDefs.map((def, i) => entries.filter(item => {
+      const score = getScore(item);
+      if (i === 0) return score >= 4.5;
+      if (i === 1) return score >= 3.5 && score < 4.5;
+      if (i === 2) return score >= 2.5 && score < 3.5;
+      if (i === 3) return score >= 1.5 && score < 2.5;
+      return score < 1.5;
+    }).length);
+
+    if (categoryChart) categoryChart.destroy();
+    categoryChart = new Chart(ctx, {
+      type: 'doughnut',
+      data: {
+        labels: categoryDefs.map(x => x.label),
+        datasets: [{
+          data: counts,
+          backgroundColor: categoryDefs.map(x => x.color),
+          borderWidth: 3,
+          borderColor: getComputedStyle(document.body).getPropertyValue('--surface').trim() || '#fff',
+          hoverOffset: 5
+        }]
+      },
+      options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        cutout: '68%',
+        plugins: {
+          legend: { display: false },
+          tooltip: { callbacks: { label: c => `${c.label}: ${c.raw} ICS` } }
+        }
+      }
+    });
+
+    const total = counts.reduce((a, b) => a + b, 0);
+    document.getElementById('categoryLegend').innerHTML = categoryDefs.map((def, i) => `
+      <div class="legend-item">
+        <span class="legend-dot" style="background:${def.color}"></span>
+        <span class="legend-label">${def.label}</span>
+        <span class="legend-value">${counts[i]} ICS (${total ? Math.round(counts[i] / total * 100) : 0}%)</span>
+      </div>
+    `).join('');
+  }
+
+  function showModalDialog_() {
+    const modalEl = document.getElementById('icsModal');
+    if (modalEl && typeof bootstrap !== 'undefined' && bootstrap.Modal) {
+      modalInstance = bootstrap.Modal.getOrCreateInstance(modalEl);
+      modalInstance.show();
+    }
+  }
+
+  function openICSMenu(ssId, nama) {
+    document.getElementById('modalTitle').textContent = 'Menu: ' + nama;
+    document.getElementById('modalBody').innerHTML = `
+      <div class="list-group">
+        <button type="button" class="list-group-item list-group-item-action" data-sheet="Data_KPI">Data KPI</button>
+        <button type="button" class="list-group-item list-group-item-action" data-sheet="Impact">Impact</button>
+        <button type="button" class="list-group-item list-group-item-action" data-sheet="Perbaikan">Perbaikan</button>
+        <button type="button" class="list-group-item list-group-item-action" id="showMapButton">Peta NKT</button>
+      </div>`;
+    document.querySelectorAll('#modalBody [data-sheet]').forEach(b => b.addEventListener('click', () => loadDetail(ssId, b.dataset.sheet)));
+    document.getElementById('showMapButton').addEventListener('click', () => showMap(ssId));
+    showModalDialog_();
+  }
+
+  function loadDetail(ssId, sheetName) {
+    if (!ssId) { document.getElementById('modalBody').textContent = 'Spreadsheet ICS belum dikonfigurasi.'; return; }
+    document.getElementById('modalBody').innerHTML = '<div class="loading">Memuat data…</div>';
+    google.script.run
+      .withSuccessHandler(html => { document.getElementById('modalBody').innerHTML = html || '<p class="text-secondary">Tidak ada data.</p>'; })
+      .withFailureHandler(err => { document.getElementById('modalBody').textContent = 'Gagal memuat data: ' + (err?.message || err); })
+      .getSpecificData(ssId, sheetName, '');
+  }
+
+  function isSafeEmbedUrl_(rawUrl) {
+    try {
+      const parsed = new URL(String(rawUrl || '').trim());
+      return parsed.protocol === 'https:' || parsed.protocol === 'http:';
+    } catch (e) {
+      return false;
+    }
+  }
+
+  function showMap(ssId) {
+    if (!ssId) {
+      document.getElementById('modalTitle').textContent = 'Peta NKT';
+      document.getElementById('modalBody').textContent = 'Spreadsheet ICS belum dikonfigurasi.';
+      showModalDialog_();
+      return;
+    }
+    document.getElementById('modalTitle').textContent = 'Peta NKT';
+    document.getElementById('modalBody').innerHTML = '<div class="loading">Memuat peta…</div>';
+    showModalDialog_();
+
+    google.script.run
+      .withSuccessHandler(url => {
+        const body = document.getElementById('modalBody');
+        if (!url || !isSafeEmbedUrl_(url)) {
+          body.textContent = 'Peta NKT belum tersedia atau tautan tidak valid untuk ICS ini.';
+          return;
+        }
+        const frame = document.createElement('iframe');
+        frame.src = url;
+        frame.title = 'Peta NKT';
+        frame.width = '100%';
+        frame.height = '500';
+        frame.loading = 'lazy';
+        frame.style.border = '0';
+        body.replaceChildren(frame);
+      })
+      .withFailureHandler(err => { document.getElementById('modalBody').textContent = 'Gagal memuat peta: ' + (err?.message || err); })
+      .getPetaNKT(ssId);
+  }
+
+  function exportCSV() {
+    const summary = currentDashboard?.summary || masterSummary || {};
+    const rows = [[
+      'Kode ICS', 'Nama ICS', 'Distrik', 'Jenis NKT', 'Jumlah Lahan', 'Total Luas (ha)', 'Total Sempadan (m)',
+      'Sempadan pada Lahan Dimonitor (m)', 'Lahan Dimonitor', 'Luas Dimonitor (ha)', 'Skor NKT', 'Kategori'
+    ]];
+
+    getActiveSummaryEntries_(summary).forEach(([kode, item]) => {
+      item = item || {};
+      rows.push([
+        kode, item.nama || '', item.distrik || '', formatJenisNKT(item),
+        item.totalLahan || 0, item.totalLuas || 0,
+        item.totalSempadan || 0,
+        item.sungaiMonitoring ?? item.sempadanMonitoring ?? item.monSempadan ?? 0,
+        clampMonitoredLand_(item), item.luasMonitoring || 0,
+        item.skorNKT || 0, getCategory(getScore(item)).label
+      ]);
+    });
+
+    if (typeof XLSX === 'undefined') {
+      notifyUser_('error', 'Library Tidak Tersedia', 'Library Excel belum berhasil dimuat. Periksa koneksi internet lalu muat ulang halaman.');
+      return;
+    }
+    const worksheet = XLSX.utils.aoa_to_sheet(rows);
+    const workbook = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(workbook, worksheet, 'Ringkasan ICS');
+    XLSX.writeFile(workbook, 'Ringkasan_Monitoring_NKT_' + new Date().toISOString().slice(0, 10) + '.xlsx');
+  }
+
+  function exportMonitoringMetrics() {
+    const summary = currentDashboard?.summary || masterSummary || {};
+    const selectedYear = getSelectedYearValue_();
+
+    const rows = [[
+      'Kode ICS', 'Nama ICS', 'Distrik', 'Jenis NKT', 'Total Jumlah Lahan', 'Lahan Dimonitor',
+      'Luas Area (ha)', 'Luas Dimonitor (ha)', 'Panjang Sempadan (m)', 'Sempadan Dimonitor (m)',
+      'Skor NKT', 'Kategori NKT'
+    ]];
+
+    getActiveSummaryEntries_(summary).forEach(([kode, item]) => {
+      item = item || {};
+      const score = Number(item.skorNKT) || 0;
+      const category = getCategory(score).label;
+
+      rows.push([
+        kode, item.nama || '', item.distrik || '', formatJenisNKT(item), item.totalLahan || 0,
+        clampMonitoredLand_(item), item.totalLuas || 0,
+        item.luasMonitoring || 0, item.totalSempadan || 0,
+        item.sungaiMonitoring ?? item.sempadanMonitoring ?? item.monSempadan ?? 0,
+        Number(score.toFixed(2)), category
+      ]);
+    });
+
+    if (typeof XLSX === 'undefined') {
+      notifyUser_('error', 'Library Tidak Tersedia', 'Library Excel belum berhasil dimuat. Periksa koneksi internet lalu muat ulang halaman.');
+      return;
+    }
+    const worksheet = XLSX.utils.aoa_to_sheet(rows);
+    const workbook = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(workbook, worksheet, 'Data Monitoring');
+    XLSX.writeFile(workbook, 'Data_Monitoring_NKT_' + selectedYear + '_' + new Date().toISOString().slice(0, 10) + '.xlsx');
+  }
+
+  function downloadKpiReport() {
+    Swal.fire({
+      title: 'Menyiapkan File Excel...',
+      text: 'Mohon tunggu sebentar.',
+      allowOutsideClick: false,
+      didOpen: () => { Swal.showLoading(); }
+    });
+
+    google.script.run
+      .withSuccessHandler(function(result) {
+        Swal.close();
+        if (!result || !result.content) {
+          Swal.fire('Gagal', 'Data kosong atau gagal diunduh.', 'error');
+          return;
+        }
+        if (typeof XLSX === 'undefined') {
+          Swal.fire('Gagal', 'Library Excel belum berhasil dimuat. Periksa koneksi internet.', 'error');
+          return;
+        }
+
+        const lines = result.content.replace(/^\uFEFF/, '').split(/\r?\n/).filter(Boolean);
+        const parsedRows = lines.map(function(line) {
+          const cells = [];
+          let cell = '';
+          let quoted = false;
+          for (let i = 0; i < line.length; i++) {
+            const ch = line[i];
+            if (ch === '"') {
+              if (quoted && line[i + 1] === '"') { cell += '"'; i++; }
+              else quoted = !quoted;
+            } else if (ch === ';' && !quoted) {
+              cells.push(cell); cell = '';
+            } else {
+              cell += ch;
+            }
+          }
+          cells.push(cell);
+          return cells;
+        });
+
+        const worksheet = XLSX.utils.aoa_to_sheet(parsedRows);
+        const workbook = XLSX.utils.book_new();
+        XLSX.utils.book_append_sheet(workbook, worksheet, 'Rekap KPI');
+        const filename = result.filename ? result.filename.replace(/\.csv$/i, '.xlsx') : 'Rekap_Data_KPI.xlsx';
+        XLSX.writeFile(workbook, filename);
+      })
+      .withFailureHandler(function(error) {
+        Swal.close();
+        Swal.fire('Error', 'Terjadi kesalahan: ' + (error && error.message ? error.message : error), 'error');
+      })
+      .exportKpiSummaryCsv(getSelectedYearValue_());
+  }
+
+  function saveSnapshot(button) {
+    const original = button?.textContent;
+    const yearVal = getSelectedYearValue_();
+    if (button) { button.disabled = true; button.textContent = 'Menyimpan…'; }
+    google.script.run
+      .withSuccessHandler(() => {
+        notifyUser_('success', 'Berhasil', 'Snapshot dashboard (' + yearVal + ') berhasil disimpan ke Histori_Dashboard.');
+        if (button) { button.disabled = false; button.textContent = original; }
+      })
+      .withFailureHandler(err => {
+        notifyUser_('error', 'Gagal', 'Gagal menyimpan histori: ' + (err?.message || err));
+        if (button) { button.disabled = false; button.textContent = original; }
+      })
+      .saveDashboardSnapshot(yearVal);
+  }
+</script>
 </body>
 </html>
