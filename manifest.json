@@ -1,0 +1,11 @@
+{
+  "name": "HCV Monitoring System",
+  "short_name": "HCV Monitor",
+  "description": "High Conservation Value Monitoring System for Smallholders",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#f1f5f0",
+  "theme_color": "#24452e"
+}
