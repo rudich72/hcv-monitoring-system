@@ -1,11 +1,26 @@
+
 {
   "name": "HCV Monitoring System",
   "short_name": "HCV Monitor",
-  "description": "High Conservation Value Monitoring System for Smallholders",
+  "description": "High Conservation Value Monitoring System",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
   "orientation": "any",
   "background_color": "#f1f5f0",
-  "theme_color": "#24452e"
+  "theme_color": "#24452e",
+  "icons": [
+    {
+      "src": "./icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "./icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    }
+  ]
 }
