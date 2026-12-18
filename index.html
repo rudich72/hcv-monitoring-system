@@ -1978,6 +1978,26 @@
       })
       .saveDashboardSnapshot(yearVal);
   }
+
+<!-- PWA Service Worker Registration -->
+<script>
+  if ('serviceWorker' in navigator) {
+    window.addEventListener('load', function () {
+      navigator.serviceWorker.register('./service-worker.js')
+        .then(function (registration) {
+          console.log(
+            'HCV Monitoring Service Worker aktif:',
+            registration.scope
+          );
+        })
+        .catch(function (error) {
+          console.error(
+            'Service Worker gagal diaktifkan:',
+            error
+          );
+        });
+    });
+  }
 </script>
 </body>
 </html>
