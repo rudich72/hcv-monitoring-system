@@ -1,7 +1,7 @@
 
 /**
  * HCV MONITORING SYSTEM
- * API Adapter
+ * API Adapter v2.1
  * Menghubungkan index.html dengan Cloudflare Worker.
  */
 (function () {
@@ -22,6 +22,8 @@
     let params = {};
 
     switch (action) {
+
+      // LOGIN
       case 'checkLogin':
         apiAction = 'login';
         params = {
@@ -30,6 +32,7 @@
         };
         break;
 
+      // DATA DASHBOARD
       case 'getAvailableUpdateYears':
       case 'getDashboardData':
         params = {};
@@ -37,18 +40,21 @@
 
       case 'getFilteredDashboardData':
       case 'getKpiData':
+      case 'getSummaryBySelectedYear':
       case 'exportKpiSummaryCsv':
         params = {
           tahunFilter: args[0]
         };
         break;
 
+      // PETA NKT
       case 'getPetaNKT':
         params = {
           identifier: args[0]
         };
         break;
 
+      // DATA SPREADSHEET ICS
       case 'getSpecificData':
         params = {
           ssId: args[0],
@@ -57,35 +63,48 @@
         };
         break;
 
+      // LAPORAN TAHUNAN
       case 'getLaporanKepatuhanTahunan':
         params = {
           tahunFilter: args[0]
         };
         break;
 
+      // SIMPAN SNAPSHOT DASHBOARD
       case 'saveDashboardSnapshot':
         params = {};
         break;
 
       default:
         params = {};
+        break;
     }
 
-    // Sertakan token sesi pada permintaan selain login.
+    // Token sesi disertakan pada semua permintaan selain login.
     if (apiAction !== 'login') {
       params.token = sessionStorage.getItem(TOKEN_KEY) || '';
     }
 
-    const response = await fetch(API_URL, {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json'
-      },
-      body: JSON.stringify({
-        action: apiAction,
-        params: params
-      })
-    });
+    let response;
+
+    try {
+      response = await fetch(API_URL, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json'
+        },
+        body: JSON.stringify({
+          action: apiAction,
+          params: params
+        })
+      });
+    } catch (error) {
+      console.error('[HCV API] Kesalahan koneksi:', error);
+
+      throw new Error(
+        'Tidak dapat terhubung ke server API. Periksa koneksi internet.'
+      );
+    }
 
     const responseText = await response.text();
 
@@ -95,12 +114,17 @@
       payload = JSON.parse(responseText);
     } catch (error) {
       console.error('[HCV API] Respons asli:', responseText);
+
       throw new Error(
         'Respons API bukan JSON. Periksa Google Apps Script.'
       );
     }
 
-    if (!response.ok || !payload || payload.success !== true) {
+    if (
+      !response.ok ||
+      !payload ||
+      payload.success !== true
+    ) {
       throw new Error(
         payload && payload.message
           ? payload.message
@@ -115,7 +139,22 @@
       payload.data.success === true &&
       payload.data.token
     ) {
-      sessionStorage.setItem(TOKEN_KEY, payload.data.token);
+      sessionStorage.setItem(
+        TOKEN_KEY,
+        payload.data.token
+      );
+    }
+
+    // Hapus token apabila sesi tidak ditemukan atau berakhir.
+    if (
+      apiAction !== 'login' &&
+      payload.message &&
+      (
+        payload.message.indexOf('Sesi tidak ditemukan') !== -1 ||
+        payload.message.indexOf('Sesi berakhir') !== -1
+      )
+    ) {
+      sessionStorage.removeItem(TOKEN_KEY);
     }
 
     return payload.data;
@@ -130,13 +169,19 @@
 
         if (property === 'withSuccessHandler') {
           return function (callback) {
-            return createRunner(callback, failureHandler);
+            return createRunner(
+              callback,
+              failureHandler
+            );
           };
         }
 
         if (property === 'withFailureHandler') {
           return function (callback) {
-            return createRunner(successHandler, callback);
+            return createRunner(
+              successHandler,
+              callback
+            );
           };
         }
 
@@ -177,6 +222,7 @@
    * Pengelolaan token sesi.
    */
   window.HCVApi = {
+
     call: post,
 
     setToken: function (token) {
@@ -197,6 +243,7 @@
       sessionStorage.removeItem('userDistrik');
       sessionStorage.removeItem('userRole');
     }
+
   };
 
 })();
