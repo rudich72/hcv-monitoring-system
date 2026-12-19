@@ -15,38 +15,113 @@
   /**
    * Mengirim permintaan ke Cloudflare Worker.
    */
-  async function post(action, args) {
-    const response = await fetch(API_URL, {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json'
-      },
-      body: JSON.stringify({
-        action: action,
-        args: Array.isArray(args) ? args : [],
-        token: sessionStorage.getItem(TOKEN_KEY) || ''
-      })
-    });
+ async function post(action, args) {
+  args = Array.isArray(args) ? args : [];
 
-    let payload;
+  let apiAction = action;
+  let params = {};
 
-    try {
-      payload = await response.json();
-    } catch (error) {
-      throw new Error('Respons API bukan JSON yang valid.');
-    }
+  switch (action) {
 
-    if (!response.ok || !payload || payload.success !== true) {
-      throw new Error(
-        payload && payload.message
-          ? payload.message
-          : 'Permintaan API gagal.'
-      );
-    }
+    case 'checkLogin':
+      apiAction = 'login';
+      params = {
+        username: args[0],
+        password: args[1]
+      };
+      break;
 
-    return payload.data;
+    case 'getAvailableUpdateYears':
+      params = {};
+      break;
+
+    case 'getDashboardData':
+      params = {};
+      break;
+
+    case 'getFilteredDashboardData':
+      params = {
+        tahunFilter: args[0]
+      };
+      break;
+
+    case 'getKpiData':
+      params = {
+        tahunFilter: args[0]
+      };
+      break;
+
+    case 'getPetaNKT':
+      params = {
+        identifier: args[0]
+      };
+      break;
+
+    case 'getSpecificData':
+      params = {
+        ssId: args[0],
+        sheetName: args[1],
+        uniqueName: args[2]
+      };
+      break;
+
+    case 'getLaporanKepatuhanTahunan':
+      params = {
+        tahunFilter: args[0]
+      };
+      break;
+
+    case 'exportKpiSummaryCsv':
+      params = {
+        tahunFilter: args[0]
+      };
+      break;
+
+    case 'saveDashboardSnapshot':
+      params = {};
+      break;
+
+    default:
+      params = {};
   }
 
+  params.token = sessionStorage.getItem(TOKEN_KEY) || '';
+
+  const response = await fetch(API_URL, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json'
+    },
+    body: JSON.stringify({
+      action: apiAction,
+      params: params
+    })
+  });
+
+  const textResponse = await response.text();
+
+  let payload;
+
+  try {
+    payload = JSON.parse(textResponse);
+  } catch (error) {
+    console.error('[HCV API] Respons bukan JSON:', textResponse);
+
+    throw new Error(
+      'Respons API bukan JSON. Periksa deployment Google Apps Script.'
+    );
+  }
+
+  if (!response.ok || !payload || payload.success !== true) {
+    throw new Error(
+      payload && payload.message
+        ? payload.message
+        : 'Permintaan API gagal.'
+    );
+  }
+
+  return payload.data;
+}
   /**
    * Kompatibilitas dengan google.script.run.
    */
