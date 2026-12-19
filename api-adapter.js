@@ -15,14 +15,14 @@
   /**
    * Mengirim permintaan ke Cloudflare Worker.
    */
- async function post(action, args) {
+
+async function post(action, args) {
   args = Array.isArray(args) ? args : [];
 
   let apiAction = action;
   let params = {};
 
   switch (action) {
-
     case 'checkLogin':
       apiAction = 'login';
       params = {
@@ -32,20 +32,13 @@
       break;
 
     case 'getAvailableUpdateYears':
-      params = {};
-      break;
-
     case 'getDashboardData':
       params = {};
       break;
 
     case 'getFilteredDashboardData':
-      params = {
-        tahunFilter: args[0]
-      };
-      break;
-
     case 'getKpiData':
+    case 'exportKpiSummaryCsv':
       params = {
         tahunFilter: args[0]
       };
@@ -66,12 +59,6 @@
       break;
 
     case 'getLaporanKepatuhanTahunan':
-      params = {
-        tahunFilter: args[0]
-      };
-      break;
-
-    case 'exportKpiSummaryCsv':
       params = {
         tahunFilter: args[0]
       };
@@ -98,18 +85,15 @@
     })
   });
 
-  const textResponse = await response.text();
+  const responseText = await response.text();
 
   let payload;
 
   try {
-    payload = JSON.parse(textResponse);
+    payload = JSON.parse(responseText);
   } catch (error) {
-    console.error('[HCV API] Respons bukan JSON:', textResponse);
-
-    throw new Error(
-      'Respons API bukan JSON. Periksa deployment Google Apps Script.'
-    );
+    console.error('[HCV API] Respons asli:', responseText);
+    throw new Error('Respons API bukan JSON. Periksa Google Apps Script.');
   }
 
   if (!response.ok || !payload || payload.success !== true) {
@@ -122,6 +106,7 @@
 
   return payload.data;
 }
+
   /**
    * Kompatibilitas dengan google.script.run.
    */
